@@ -1,4 +1,6 @@
 .env
+.env.*
+!.env.example
 *.db
 *.log
 *.log.*
@@ -9,3 +11,9 @@ venv/
 .claude/agent-memory*/
 # Clave privada de la extension, si se genera una propia
 *.pem
+
+# Datos del servidor en marcha
+/server/data/
+/server/logs/
+/server/downloads/
+/server/certs/

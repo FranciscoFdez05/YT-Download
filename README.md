@@ -8,15 +8,17 @@
 
 <p align="center">
   <img src="https://img.shields.io/badge/Manifest-V3-4285F4" alt="Manifest V3">
-  <img src="https://img.shields.io/badge/JavaScript-sin%20dependencias-F7DF1E" alt="JavaScript sin dependencias">
-  <img src="https://img.shields.io/badge/Python-3.10%2B-3776AB" alt="Python 3.10 o superior">
-  <img src="https://img.shields.io/badge/Windows%20%7C%20Linux-0078D4" alt="Windows y Linux">
+  <img src="https://img.shields.io/badge/Python-3.12-3776AB" alt="Python 3.12">
+  <img src="https://img.shields.io/badge/FastAPI-009688" alt="FastAPI">
+  <img src="https://img.shields.io/badge/Docker-arm64%20%7C%20armv7%20%7C%20amd64-2496ED" alt="Docker para arm64, armv7 y amd64">
+  <a href="https://github.com/FranciscoFdez05/YT-Download/releases/latest"><img src="https://img.shields.io/github/v/release/FranciscoFdez05/YT-Download?label=versi%C3%B3n" alt="Versión"></a>
+  <a href="https://github.com/FranciscoFdez05/YT-Download/actions/workflows/ci.yml"><img src="https://github.com/FranciscoFdez05/YT-Download/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
   <a href="LICENSE"><img src="https://img.shields.io/badge/Licencia-MIT-blue" alt="Licencia MIT"></a>
 </p>
 
 ---
 
-Extensión para Vivaldi y otros navegadores Chromium que añade la opción **Descargar video** al menú de tres puntos de YouTube. Al pulsarla, [yt-dlp](https://github.com/yt-dlp/yt-dlp) descarga el video en tu PC.
+Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descargar video** al menú de tres puntos de YouTube. Una Raspberry Pi de tu red descarga el video con [yt-dlp](https://github.com/yt-dlp/yt-dlp), lo entrega a tu navegador y borra su copia.
 
 <p align="center">
   <img src="docs/images/menu.png" alt="Menú de YouTube con la fila Descargar video" width="400">
@@ -27,106 +29,197 @@ Extensión para Vivaldi y otros navegadores Chromium que añade la opción **Des
 
 ## ✨ Características ✨
 
-- **Integrada en YouTube**: la fila copia el estilo del menú, en tema claro y oscuro.
-- **En casi todas partes**: inicio, búsqueda, recomendados, Shorts y la página del video.
-- **Máxima calidad**: combina el mejor video y el mejor audio disponibles en un MP4.
-- **Avisos en la página**: muestra si la descarga está en curso, ha terminado o ha fallado, y por qué.
-- **Sin servidor local**: la extensión habla con el host de Python mediante Native Messaging, sin abrir puertos.
-- **Solo YouTube**: el host valida cada URL y la reconstruye a partir del ID del video antes de ejecutar yt-dlp.
+- **Integrada en YouTube**: la fila copia el estilo del menú y funciona en búsqueda, recomendados, Shorts y la página del video, en tema claro y oscuro.
+- **Progreso real**: un aviso muestra el porcentaje, el procesado y el motivo si algo falla.
+- **Nada se acumula**: el servidor borra cada video en cuanto lo entrega y limpia los que nadie recoge.
+- **Calidad a elegir**: la mejor disponible, 1080p, 720p, 480p o solo audio.
+- **yt-dlp al día**: se actualiza solo cada día y vuelve a la versión anterior si la nueva no funciona.
+- **Actualizaciones seguras**: `docker-update.sh` comprueba la versión nueva y, si falla, recupera la anterior.
 
 ## 🖥 Requisitos
 
 | Para | Necesitas |
 |---|---|
-| **Usarla** | Vivaldi en Windows o Linux. También Chrome, Edge, Brave, Opera (solo Windows) y Chromium (solo Linux) |
-| **Descargar** | [Python](https://www.python.org/downloads/) 3.10 o superior, [yt-dlp](https://github.com/yt-dlp/yt-dlp/wiki/Installation) y [ffmpeg](https://ffmpeg.org/download.html), los tres en el `PATH` |
-| **Recomendado** | [Deno](https://deno.com/), que yt-dlp usa para obtener todos los formatos de YouTube |
-| **Desarrollar** | [pytest](https://pytest.org/) |
+| **El servidor** | Raspberry Pi u otro equipo con Linux de 64 bits (arm64 o amd64), git y [Docker Engine](https://docs.docker.com/engine/install/) con Compose v2. El instalador ofrece ponerlos si faltan |
+| **La extensión** | Vivaldi, Chrome, Edge, Brave u otro navegador basado en Chromium |
+| **Acceso con HTTPS** | [Tailscale](https://tailscale.com/download) en el servidor y en el PC (recomendado) |
+| **Desarrollar** | Python 3.12 o superior |
+
+También se puede construir en una Raspberry con sistema de 32 bits (armv7). Ahí usa QuickJS en lugar de Deno para resolver los desafíos de YouTube, que es más lento. Para saber cuál tienes, ejecuta `dpkg --print-architecture`.
 
 ## 📦 Guía de instalación ⚙
 
-### 1. Descarga el proyecto
+### 1. Servidor
 
-Pulsa **Code > Download ZIP** en GitHub y extrae el ZIP, o clona el repositorio:
+En la Raspberry, con tu usuario normal y sin `sudo`:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/FranciscoFdez05/YT-Download/main/install.sh | sh
+```
+
+Ofrece instalar git y Docker si faltan, descarga el proyecto en `~/YT-Download`, pregunta desde dónde vas a acceder y el puerto, y arranca el servidor. Al terminar muestra la **URL** y el **token** para la extensión. El token solo aparece esa vez.
+
+<details>
+<summary>Instalación manual</summary>
+
+Con git y Docker ya instalados, y tu usuario en el grupo `docker` (`sudo usermod -aG docker $USER` y volver a iniciar sesión):
 
 ```bash
 git clone https://github.com/FranciscoFdez05/YT-Download.git
+cd YT-Download/server
+./docker-setup
 ```
 
-### 2. Ejecuta el instalador
+</details>
 
-**Windows**: haz doble clic en `install.bat` y elige el navegador. El instalador:
+### 2. Acceso por Tailscale con HTTPS
 
-- Ofrece instalar con winget lo que falte (Python, yt-dlp o ffmpeg) y pregunta antes de cada instalación.
-- Avisa si yt-dlp tiene más de 60 días y ofrece actualizarlo.
-- Copia la extensión y el host a una carpeta fija, así que después puedes borrar la descarga.
-- Registra el host en tu usuario, sin permisos de administrador.
+En la red local, sin HTTPS, el token y los videos viajan sin cifrar y el navegador puede avisar de una descarga no segura. Con Tailscale se evitan las dos cosas:
 
-| Navegador | Carpeta de instalación |
-|---|---|
-| Vivaldi | `%LOCALAPPDATA%\Vivaldi\YT-Download` |
-| Chrome, Edge, Brave y Opera | `%LOCALAPPDATA%\YT-Download` |
+1. Instala Tailscale en la Raspberry y en el PC, con la misma cuenta.
+2. Activa **MagicDNS** y **HTTPS Certificates** en la [consola de Tailscale](https://login.tailscale.com/admin/dns).
+3. Permite a tu usuario pedir certificados: `sudo tailscale set --operator=$USER`.
+4. Ejecuta `./docker-setup` y elige la opción 2. Si ya habías elegido otra, deja antes `BIND_ADDRESS` vacío en `server/.env`.
 
-Para instalar sin preguntas, indica el navegador: `install.bat vivaldi` (o `chrome`, `edge`, `brave`, `opera`). En ese caso solo avisa de los programas que falten.
+El certificado dura 90 días. `docker-up.sh` y `docker-update.sh` lo renuevan, así que basta con ejecutar uno de los dos de vez en cuando o programarlo con `crontab -e`:
 
-**Linux**: admite `vivaldi`, `chromium`, `chrome`, `brave` y `edge`. No copia los archivos, así que conserva la carpeta del proyecto. No funciona con navegadores instalados como Snap o Flatpak, que están aislados del sistema.
-
-```bash
-cd YT-Download/host
-bash install.sh vivaldi
+```cron
+0 5 * * 1 cd "$HOME/YT-Download/server" && ./docker-update.sh --sin-pull >> logs/update.log 2>&1
 ```
 
-### 3. Carga la extensión
+### 3. Extensión
 
-1. Cierra el navegador por completo y vuelve a abrirlo.
-2. Abre `vivaldi://extensions` (en otros navegadores, `chrome://extensions`).
-3. Activa el **Modo de desarrollador**.
-4. Pulsa **Cargar descomprimida** y elige la carpeta `extension` que indica el instalador. En Windows, la ruta ya está copiada: pégala en la barra de direcciones del selector. En Linux, es la carpeta `extension` del proyecto.
+1. En tu PC, descarga [YT-Download-extension.zip](https://github.com/FranciscoFdez05/YT-Download/releases/latest/download/YT-Download-extension.zip) y extráelo en una carpeta definitiva: el navegador lee la extensión de ahí.
+2. Abre `chrome://extensions` (en Vivaldi, `vivaldi://extensions`) y activa el **modo de desarrollador**.
+3. Pulsa **Cargar descomprimida** y elige la carpeta `YT-Download-extension`.
+4. En las opciones, que se abren solas, pega la URL y el token, y pulsa **Guardar**. El navegador pedirá permiso para acceder a tu servidor.
+5. Pulsa **Probar conexión**. Debe mostrar la versión de yt-dlp y el espacio libre.
 
-### 4. Copia el ID y compruébalo
+### Configuración
 
-Copia el ID que aparece en la tarjeta de la extensión. Debe ser este:
+Los ajustes están en `server/.env`. Después de cambiarlos, ejecuta `./docker-up.sh`.
 
-```text
-gpeidapjlomcejcdanfeghhkgcanmnhl
-```
-
-El campo `key` de `manifest.json` lo mantiene fijo en cualquier equipo. Si el tuyo es distinto, sustitúyelo en `allowed_origins`, dentro de `host/com.franciscofdez05.ytdlp.json`, conserva la barra final y vuelve a ejecutar el instalador.
-
-### Actualizar
-
-Descarga la nueva versión, ejecuta otra vez el instalador y pulsa **Recargar** en la tarjeta de la extensión.
-
-### Desinstalar
-
-En Windows, ejecuta `host\uninstall.bat`, que también está en la carpeta de instalación. Borra los archivos y el registro en todos los navegadores. En Linux, ejecuta `bash install.sh vivaldi --uninstall`. Después, quita la extensión del navegador.
+| Variable | Descripción | Por defecto |
+|---|---|---|
+| `API_TOKEN` | Token de acceso. Lo genera `docker-setup` | |
+| `ALLOWED_EXTENSION_ID` | ID de la extensión. Es fijo, no hace falta cambiarlo | `gpeidapjlomcejcdanfeghhkgcanmnhl` |
+| `BIND_ADDRESS` | Dirección del servidor en la que escucha. Vacía, `docker-setup` la pregunta | |
+| `PORT` | Puerto | `5090` |
+| `CADDY_MODE` | `http` o `https` | `http` |
+| `TAILSCALE_HOST` | Nombre del servidor en Tailscale, para HTTPS | |
+| `DOWNLOAD_DIR` | Carpeta de videos temporales | `./downloads` |
+| `DATA_DIR`, `LOGS_DIR` | Carpetas de datos y de logs | `./data`, `./logs` |
+| `MAX_TMP_GB` | Tamaño máximo de la carpeta temporal | `5` |
+| `MIN_FREE_GB` | Espacio que debe quedar libre en su disco | `2` |
+| `FILE_TTL_MINUTES` | Minutos que se conserva un video sin recoger | `30` |
+| `MAX_VIDEO_MINUTES` | Duración máxima de un video | `120` |
+| `MAX_FILESIZE_MB` | Tamaño máximo de un video | `2048` |
+| `MAX_CONCURRENT_JOBS` | Descargas a la vez | `1` |
+| `MAX_QUEUE` | Descargas en espera | `10` |
+| `TICKET_TTL_SECONDS` | Validez del enlace de descarga | `120` |
+| `RATE_LIMIT_PER_MINUTE` | Peticiones por minuto | `240` |
+| `AUTO_UPDATE_YTDLP` | Actualizar yt-dlp cada día | `true` |
 
 ## 📋 Guía de uso 🕹
 
 1. Pulsa los tres puntos de un video en YouTube.
 2. Elige **Descargar video**.
-3. Espera al aviso **Descarga completada**. Puedes seguir navegando por YouTube mientras tanto.
+3. Mantén abierta la pestaña hasta el aviso **Descarga completada**. El archivo aparece en la carpeta de descargas del navegador.
 
-Los videos se guardan en la subcarpeta `ytDlpMenu` de tu carpeta Descargas, con el nombre `Titulo [ID].mp4`.
+### Mantenimiento del servidor
+
+Todo se ejecuta desde `server/`:
+
+| Comando | Para qué |
+|---|---|
+| `./docker-update.sh` | Actualizar el servidor y yt-dlp |
+| `./docker-update.sh --sin-pull` | Reconstruir solo con el último yt-dlp |
+| `docker compose exec worker python -m app.ytdlpUpdater` | Actualizar yt-dlp al momento, sin reconstruir |
+| `./docker-up.sh` | Arrancar, cambiar el puerto o aplicar cambios del `.env`. Es lo mismo que `./docker-setup` |
+| `docker compose logs -f` | Ver los logs |
+| `docker compose down` | Parar el servidor |
+
+`docker-update.sh` descarga el código, reconstruye la imagen y comprueba que la API responde y que yt-dlp funciona. Si algo falla, vuelve solo a la imagen anterior. No pregunta nada, así que se puede programar.
+
+Para actualizar la extensión, sustituye su carpeta por la del ZIP nuevo y pulsa **Recargar** en su tarjeta.
 
 ### Solución de problemas
 
 | Problema | Solución |
 |---|---|
-| Host nativo no instalado | Ejecuta `install.bat` y reinicia el navegador |
-| El ID de la extensión no está autorizado | Revisa el paso 4 |
-| No se encontró yt-dlp o ffmpeg | Vuelve a ejecutar `install.bat` para instalarlo y reinicia el navegador |
-| YouTube rechazó la descarga | Actualiza yt-dlp: ejecuta otra vez `install.bat`, o `yt-dlp -U`. Si lo instalaste con pip, `python -m pip install -U "yt-dlp[default]"` |
-| La fila no aparece | Recarga la página. Si YouTube ha cambiado su diseño, actualiza `youtubeSelectors`, al inicio de `extension/content.js` |
-| Otro error | Consulta `host/host.log` en la carpeta de instalación |
+| YouTube rechazó la descarga | yt-dlp está anticuado: actualízalo con uno de los comandos de arriba |
+| No se puede conectar con el servidor | Comprueba la URL y que el PC está en la misma red o en Tailscale |
+| El token no es correcto | Míralo en el servidor con `grep API_TOKEN .env` |
+| La fila no aparece | Recarga la página. Si YouTube ha cambiado, actualiza `youtubeSelectors`, al inicio de `extension/content.js` |
+| Docker avisa de que no admite límites de memoria | En Raspberry Pi OS, añade `cgroup_enable=memory` al final de la línea de `/boot/firmware/cmdline.txt` y reinicia |
 
-Los directos en emisión, las listas completas y los videos que exigen iniciar sesión no se pueden descargar.
+### Gestión de archivos temporales
+
+- **Al entregarlo**, el video se borra del servidor. Si la transferencia se corta, se conserva para reintentarla.
+- **Si nadie lo recoge**, se borra a los 30 minutos.
+- **Si falla o se cancela**, se borra al momento.
+- **Si falta espacio**, se expulsan primero los videos listos más antiguos. Si aun así no cabe, la descarga se rechaza.
+- **Al arrancar**, se borra lo que quedase de la ejecución anterior.
+
+Al unir video y audio hace falta temporalmente el doble del tamaño del video. El servidor lo tiene en cuenta antes de empezar.
+
+Para no desgastar la tarjeta SD, cambia `DOWNLOAD_DIR` por una carpeta de:
+
+- **Un disco USB**: `DOWNLOAD_DIR=/mnt/usb/yt-download`. Crea la carpeta y hazla tuya con `sudo chown $USER: /mnt/usb/yt-download`.
+- **La memoria RAM** (tmpfs), si te sobra. Añade esta línea a `/etc/fstab`, con tu UID si no es el 1000, y monta con `sudo mkdir -p /mnt/yt-download && sudo mount /mnt/yt-download`:
+
+  ```text
+  tmpfs /mnt/yt-download tmpfs size=2G,uid=1000,gid=1000,mode=0700 0 0
+  ```
+
+  En `.env`, ajusta los límites a ese tamaño: `DOWNLOAD_DIR=/mnt/yt-download`, `MAX_TMP_GB=1.9`, `MIN_FREE_GB=0` y `MAX_FILESIZE_MB=900`.
+
+### Seguridad
+
+> [!CAUTION]
+> No expongas este servidor a internet ni abras su puerto en el router. Está pensado para la red local, Tailscale o WireGuard.
+
+- `BIND_ADDRESS` lo limita a una sola interfaz de red. Evita `0.0.0.0`, que escucha en todas.
+- Toda la API exige el token, salvo `/api/health`, que no da información. Diez tokens incorrectos en un minuto bloquean la IP.
+- El archivo se pide con un enlace firmado, de un solo uso y que caduca en 2 minutos.
+- Solo se aceptan videos de youtube.com y youtu.be. A yt-dlp le llega una URL reconstruida a partir del ID, nunca el texto recibido.
+- Los contenedores corren con tu usuario, sin privilegios y en solo lectura, salvo las carpetas montadas.
+- Los logs no guardan el token, los enlaces ni las URL.
+- El `.env` contiene el token. Está excluido de git: no lo compartas. Para cambiarlo, deja `API_TOKEN` vacío y ejecuta `./docker-setup`.
+
+### Arquitectura
+
+| Servicio | Contenedor | Función |
+|---|---|---|
+| `web` | `YT-Download` | API, cola de descargas y entrega de archivos |
+| `worker` | `YT-Download-worker` | Limpieza cada minuto y actualización diaria de yt-dlp |
+| `caddy` | `YT-Download-caddy` | Única puerta de entrada, con o sin HTTPS |
+
+La API es un único proceso porque el estado de las descargas vive en memoria, para no escribir en la tarjeta SD.
+
+El despliegue sigue el de [PorfolioManager](https://github.com/FranciscoFdez05/PorfolioManager), sin dos de sus servicios: el actualizador del sistema (`tools/actualizador`), que atiende un botón de un panel web que aquí no existe, y el vigilante de Telegram, porque la propia extensión avisa si el servidor no responde.
+
+### Limitaciones conocidas
+
+- **YouTube cambia a menudo**: puede dejar de funcionar hasta que se actualice yt-dlp.
+- **El menú depende del diseño de YouTube**: si lo cambia, la fila puede desaparecer hasta actualizar los selectores.
+- **Rendimiento**: una Raspberry tarda en unir con ffmpeg los videos largos o en 4K, sobre todo con tarjeta SD.
+- **Formatos**: la mejor calidad suele usar AV1 y Opus, que algunos reproductores antiguos no abren.
+- **No admite** listas completas, directos en emisión ni videos que exijan iniciar sesión.
+- Si cierras la pestaña antes de que empiece a guardarse el archivo, la descarga no llega al PC. Vuelve a pedirla: si no ha caducado, estará lista.
 
 ## 🤝 Contribuciones 🤝
 
 1. Haz un fork del repositorio.
 2. Crea una rama: `git checkout -b feature/nueva-funcion`.
-3. Comprueba que pasan los tests desde la raíz del proyecto: `python -m pytest tests`.
+3. Ejecuta los tests desde `server/`:
+
+   ```bash
+   python -m venv .venv && . .venv/bin/activate
+   pip install --require-hashes -r requirements-dev.txt
+   python -m pytest tests
+   ```
+
 4. Haz commit y abre un Pull Request.
 
 ## 📜 Licencia

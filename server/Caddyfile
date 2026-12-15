@@ -1,0 +1,35 @@
+# Proxy de entrada. docker-setup elige el modo, que llega en CADDY_MODE:
+#
+#   http   sin cifrar, para la red local o para Tailscale, que ya cifra el tunel.
+#   https  con el certificado de Tailscale que docker-up.sh deja en certs/.
+
+{
+	# Sin API de administracion: nada cambia la configuracion en marcha.
+	admin off
+	auto_https off
+	# El healthcheck y los scripts entran por IP, sin decir a que nombre llaman. Sin esto,
+	# Caddy no sabria que certificado usar y rechazaria la conexion.
+	default_sni {$TAILSCALE_HOST:localhost}
+}
+
+(http) {
+	header -Server
+}
+
+(https) {
+	header -Server
+	tls /certs/server.crt /certs/server.key
+}
+
+:8080 {
+	import {$CADDY_MODE:http}
+
+	# Las peticiones solo llevan una URL: un cuerpo mayor no es de la extension.
+	request_body {
+		max_size 16KB
+	}
+
+	# Sin la directiva "log" a proposito: la URL de descarga lleva el ticket y no debe
+	# quedar registrada.
+	reverse_proxy web:8000
+}

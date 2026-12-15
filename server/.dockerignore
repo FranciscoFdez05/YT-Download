@@ -1,0 +1,8 @@
+# Solo entra en la imagen lo que se ejecuta. El .env y los datos, nunca.
+*
+!app/
+!entrypoint.sh
+!requirements.txt
+!requirements-deno.txt
+**/__pycache__/
+**/*.py[cod]

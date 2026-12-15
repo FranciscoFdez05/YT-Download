@@ -50,6 +50,7 @@ const youtubeSelectors = {
 const rowClassName = "ytDlpMenuRow";
 const rowLabel = "Descargar video";
 const downloadMessageType = "downloadVideo";
+const checkStatusMessageType = "checkStatus";
 const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
 const svgNamespace = "http://www.w3.org/2000/svg";
 const downloadIconPath = "M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 19h16v2H4v-2Z";
@@ -58,6 +59,9 @@ const downloadIconPath = "M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3
 const menuWatchMs = 10000;
 const successToastMs = 6000;
 const errorToastMs = 10000;
+const statusIntervalMs = 1500;
+// Consultas fallidas seguidas antes de rendirse: con el tiempo de espera, algo mas de un minuto.
+const maxFailedChecks = 5;
 
 // URL del video cuyo menu se esta abriendo, o null si el ultimo clic fue en otra cosa.
 let pendingVideoUrl = null;
@@ -262,32 +266,82 @@ function showToast(text) {
   return toastElement;
 }
 
-function finishToast(toastElement, downloadResult) {
-  const fileName = downloadResult.filePath?.split(/[\\/]/).pop();
-  toastElement.textContent = fileName ? `${downloadResult.message}: ${fileName}` : downloadResult.message;
-  toastElement.classList.toggle("ytDlpToastError", !downloadResult.ok);
-  setTimeout(() => toastElement.remove(), downloadResult.ok ? successToastMs : errorToastMs);
+function finishToast(toastElement, text, isError = false) {
+  toastElement.textContent = text;
+  toastElement.classList.toggle("ytDlpToastError", isError);
+  setTimeout(() => toastElement.remove(), isError ? errorToastMs : successToastMs);
 }
 
 // --- Comunicacion con background.js ---
 
-function requestDownload(videoUrl) {
-  const toastElement = showToast("Descargando...");
-  const failDownload = (message) => finishToast(toastElement, { ok: false, message });
+function wait(milliseconds) {
+  return new Promise((resolve) => setTimeout(resolve, milliseconds));
+}
 
+// Envia un mensaje y devuelve siempre una respuesta con la forma { ok, error, ... }.
+async function sendToBackground(message) {
   try {
-    chrome.runtime.sendMessage({ type: downloadMessageType, videoUrl }, (downloadResult) => {
-      const messagingError = chrome.runtime.lastError;
-      if (messagingError || !downloadResult) {
-        failDownload("Se perdió la conexión con la extensión. Comprueba la carpeta de descargas.");
-        return;
-      }
-      finishToast(toastElement, downloadResult);
-    });
-  } catch {
-    // Ocurre si la extension se recargo o actualizo con esta pestaña abierta.
-    failDownload("La extensión se ha actualizado. Recarga la página e inténtalo de nuevo.");
+    const response = await chrome.runtime.sendMessage(message);
+    return response ?? { ok: false, error: "La extensión no ha respondido.", isTemporary: true };
+  } catch (error) {
+    console.error("YT-Download:", error.message);
+    // Sin runtime.id, la extension se recargo o actualizo con esta pestaña abierta.
+    return chrome.runtime?.id
+      ? { ok: false, error: "La extensión no ha respondido.", isTemporary: true }
+      : { ok: false, error: "La extensión se ha actualizado. Recarga la página e inténtalo de nuevo." };
   }
+}
+
+function getStatusText({ status, percent }) {
+  const roundedPercent = Math.floor(percent ?? 0);
+  switch (status) {
+    case "queued":
+      return "En cola...";
+    case "downloading":
+      return `Descargando ${roundedPercent}%`;
+    case "merging":
+      return "Procesando...";
+    case "transferring":
+      return `Guardando en tu PC ${roundedPercent}%`;
+    default:
+      return "Descargando...";
+  }
+}
+
+// Sigue un trabajo hasta que el archivo esta en el PC. La pregunta se hace desde aqui porque
+// cada mensaje mantiene despierto el service worker, que no puede usar temporizadores.
+async function followJob(jobId, toastElement) {
+  let failedChecks = 0;
+  while (true) {
+    await wait(statusIntervalMs);
+    const response = await sendToBackground({ type: checkStatusMessageType, jobId });
+    if (response.ok && response.status === "completed") {
+      finishToast(toastElement, response.title ? `Descarga completada: ${response.title}` : "Descarga completada");
+      return;
+    }
+    if (response.ok) {
+      failedChecks = 0;
+      toastElement.textContent = getStatusText(response);
+      continue;
+    }
+    // Un corte de red breve no significa que la descarga haya fallado.
+    failedChecks += 1;
+    if (!response.isTemporary || failedChecks >= maxFailedChecks) {
+      finishToast(toastElement, response.error, true);
+      return;
+    }
+  }
+}
+
+async function requestDownload(videoUrl) {
+  const toastElement = showToast("Enviando al servidor...");
+  const response = await sendToBackground({ type: downloadMessageType, url: videoUrl });
+  if (!response.ok) {
+    finishToast(toastElement, response.error, true);
+    return;
+  }
+  toastElement.textContent = "En cola...";
+  await followJob(response.jobId, toastElement);
 }
 
 // En fase de captura para ejecutarse antes que los manejadores de YouTube.

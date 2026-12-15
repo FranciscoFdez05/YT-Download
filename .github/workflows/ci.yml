@@ -1,0 +1,96 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+  # release.yml lo ejecuta antes de publicar.
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+
+      - name: Instalar dependencias
+        working-directory: server
+        run: pip install --require-hashes -r requirements-dev.txt
+
+      - name: Tests
+        working-directory: server
+        run: python -m pytest tests
+
+      - name: Sintaxis de la extension
+        run: for scriptPath in extension/*.js; do node --check "$scriptPath"; done
+
+      - name: Scripts de shell
+        run: |
+          shellcheck install.sh
+          cd server
+          shellcheck -x docker-setup docker-up.sh docker-update.sh docker-common.sh entrypoint.sh
+
+  # Levanta el servidor con los mismos scripts que se usan en la Raspberry, tambien en arm64.
+  docker:
+    strategy:
+      fail-fast: false
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Primera instalacion, sin terminal
+        run: sh ./docker-setup < /dev/null
+
+      - name: Validar el compose
+        run: docker compose config --quiet
+
+      - name: La API responde y exige el token
+        run: |
+          apiToken=$(sed -n 's/^API_TOKEN=//p' .env)
+          curl -fsS http://127.0.0.1:5090/api/health
+          test "$(curl -s -o /dev/null -w '%{http_code}' http://127.0.0.1:5090/api/status)" = 401
+          curl -fsS -H "Authorization: Bearer $apiToken" http://127.0.0.1:5090/api/status
+
+      - name: Motor JavaScript y componente de yt-dlp
+        run: |
+          docker compose exec -T web deno --version
+          docker compose exec -T web python -c "import yt_dlp_ejs"
+
+      - name: El worker limpia y todos los contenedores estan sanos
+        run: |
+          for attempt in $(seq 40); do
+            if ! docker compose ps --format '{{.Health}}' | grep -qv '^healthy$'; then exit 0; fi
+            sleep 3
+          done
+          docker compose ps
+          exit 1
+
+      - name: HTTPS con certificado propio
+        run: |
+          openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=prueba.red.ts.net" \
+            -addext "subjectAltName=DNS:prueba.red.ts.net" -keyout certs/server.key -out certs/server.crt
+          sed -i 's/^CADDY_MODE=.*/CADDY_MODE=https/; s/^TAILSCALE_HOST=.*/TAILSCALE_HOST=prueba.red.ts.net/' .env
+          sh ./docker-up.sh < /dev/null
+          curl -fsS --cacert certs/server.crt --resolve prueba.red.ts.net:5090:127.0.0.1 \
+            https://prueba.red.ts.net:5090/api/health
+
+      - name: Actualizacion con el ultimo yt-dlp
+        run: sh ./docker-update.sh --sin-pull
+
+      - name: Logs si algo falla
+        if: failure()
+        run: docker compose ps; docker compose logs --tail=100

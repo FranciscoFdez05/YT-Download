@@ -1,0 +1,7 @@
+# Dependencias para ejecutar los tests. requirements-dev.txt se genera con
+#
+#     uv pip compile --universal --python-version 3.12 --generate-hashes --no-emit-index-url --output-file requirements-dev.txt requirements-dev.in
+-r requirements.txt
+pytest>=9.1.1
+# Lo necesita el cliente de pruebas de FastAPI.
+httpx

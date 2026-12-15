@@ -1,0 +1,5 @@
+# Motor JavaScript para arm64 y amd64. Va aparte porque no existe para armv7, donde el
+# Dockerfile instala QuickJS en su lugar. requirements-deno.txt se genera con
+#
+#     uv pip compile --universal --python-version 3.12 --generate-hashes --no-emit-index-url --output-file requirements-deno.txt requirements-deno.in
+deno>=2.9.8

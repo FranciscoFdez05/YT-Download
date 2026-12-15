@@ -1,7 +1,13 @@
 # Auto detect text files and perform LF normalization
 * text=auto
 
-# cmd.exe necesita CRLF y los shells de Linux LF, tambien en el ZIP de GitHub
-*.bat text eol=crlf
+# Con CRLF, Linux no encuentra el interprete de los scripts ni Caddy entiende su archivo
 *.sh text eol=lf
 *.py text eol=lf
+docker-setup text eol=lf
+Dockerfile text eol=lf
+Caddyfile text eol=lf
+.env.example text eol=lf
+*.yml text eol=lf
+requirements*.txt text eol=lf
+requirements*.in text eol=lf

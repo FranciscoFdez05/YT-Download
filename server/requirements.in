@@ -1,0 +1,20 @@
+# Dependencias directas de produccion. No se instala este fichero: se instala
+# requirements.txt, que se genera a partir de el con
+#
+#     uv pip compile --universal --python-version 3.12 --generate-hashes --no-emit-index-url --output-file requirements.txt requirements.in
+#
+# y lleva la version exacta y el hash de cada paquete, tambien los indirectos.
+fastapi>=0.168.1
+uvicorn>=0.57.0
+
+# yt-dlp y sus componentes uno a uno, en vez de yt-dlp[default]: ese extra incluye brotli y
+# pycryptodomex, que no tienen paquete para armv7. La misma lista esta en ytdlpUpdater.py.
+yt-dlp>=2026.12.12
+# Resuelve los desafios JavaScript de YouTube. Va en la imagen para no descargarlo en caliente,
+# y tiene que ser la version exacta que pide yt-dlp.
+yt-dlp-ejs==0.9.0
+requests
+urllib3
+certifi
+websockets
+mutagen

@@ -1,0 +1,44 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YT-Download: opciones</title>
+  <link rel="icon" href="icons/icon48.png">
+  <link rel="stylesheet" href="options.css">
+</head>
+<body>
+  <main>
+    <header>
+      <img src="icons/icon48.png" alt="" width="40" height="40">
+      <h1>YT-Download</h1>
+    </header>
+
+    <form id="optionsForm" novalidate>
+      <label for="serverUrl">URL del servidor</label>
+      <input id="serverUrl" type="url" placeholder="https://raspberry.mi-red.ts.net:5090" autocomplete="off" spellcheck="false">
+      <p class="hint">La que muestra ./docker-setup al terminar. El navegador pedirá permiso para acceder a ella.</p>
+
+      <label for="token">Token</label>
+      <input id="token" type="password" autocomplete="off" spellcheck="false">
+      <p class="hint">Se guarda solo en este navegador.</p>
+
+      <label for="quality">Calidad por defecto</label>
+      <select id="quality">
+        <option value="best">La mejor disponible</option>
+        <option value="1080">1080p</option>
+        <option value="720">720p</option>
+        <option value="480">480p</option>
+        <option value="audio">Solo audio</option>
+      </select>
+
+      <div class="buttons">
+        <button type="submit">Guardar</button>
+        <button id="testButton" type="button" class="secondary">Probar conexión</button>
+      </div>
+      <p id="resultMessage" role="status"></p>
+    </form>
+  </main>
+  <script src="options.js"></script>
+</body>
+</html>

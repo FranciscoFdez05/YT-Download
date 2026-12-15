@@ -1,0 +1,7 @@
+#!/usr/bin/env sh
+# Punto de entrada unico para preparar y levantar YT-Download, como en PorfolioManager.
+#
+# Uso: ./docker-setup [argumentos extra para docker compose up]
+set -e
+cd "$(dirname "$0")"
+exec sh ./docker-up.sh "$@"

@@ -1,9 +1,0 @@
-{
-  "name": "com.franciscofdez05.ytdlp",
-  "description": "Host nativo de YT-Download: descarga videos de YouTube con yt-dlp",
-  "path": "host.bat",
-  "type": "stdio",
-  "allowed_origins": [
-    "chrome-extension://gpeidapjlomcejcdanfeghhkgcanmnhl/"
-  ]
-}

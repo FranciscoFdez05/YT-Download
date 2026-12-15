@@ -1,0 +1,42 @@
+# Publica una release al subir un tag como v0.8.0: el ZIP de la extension y las notas, que
+# salen de la entrada de esa version en CHANGELOG.md.
+name: Release
+
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+jobs:
+  ci:
+    uses: ./.github/workflows/ci.yml
+
+  release:
+    needs: ci
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: El tag coincide con la version del codigo
+        run: |
+          appVersion=$(sed -n 's/^appVersion = "\(.*\)"/\1/p' server/app/config.py)
+          test "$GITHUB_REF_NAME" = "v$appVersion"
+
+      - name: Preparar el ZIP y las notas
+        run: |
+          cp -r extension YT-Download-extension
+          zip -r YT-Download-extension.zip YT-Download-extension
+          awk -v heading="## [${GITHUB_REF_NAME#v}]" \
+            'index($0, "## [") == 1 {show = index($0, heading) == 1; next} show' CHANGELOG.md > notes.md
+          test -s notes.md
+
+      - name: Publicar
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: >
+          gh release create "$GITHUB_REF_NAME" YT-Download-extension.zip
+          --verify-tag --title "YT-Download ${GITHUB_REF_NAME#v}" --notes-file notes.md
