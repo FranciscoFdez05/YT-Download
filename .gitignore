@@ -1,0 +1,11 @@
+.env
+*.db
+*.log
+*.log.*
+__pycache__/
+.pytest_cache/
+venv/
+.venv/
+.claude/agent-memory*/
+# Clave privada de la extension, si se genera una propia
+*.pem

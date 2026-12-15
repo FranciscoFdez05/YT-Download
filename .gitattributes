@@ -1,2 +1,7 @@
 # Auto detect text files and perform LF normalization
 * text=auto
+
+# cmd.exe necesita CRLF y los shells de Linux LF, tambien en el ZIP de GitHub
+*.bat text eol=crlf
+*.sh text eol=lf
+*.py text eol=lf
