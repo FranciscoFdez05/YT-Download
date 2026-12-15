@@ -79,7 +79,31 @@ jobs:
           docker compose ps
           exit 1
 
-      - name: HTTPS con certificado propio
+      - name: HTTPS activado desde el panel
+        run: |
+          apiToken=$(sed -n 's/^API_TOKEN=//p' .env)
+          httpsPort=$(sed -n 's/^HTTPS_PORT=//p' .env)
+          callPanel() {
+            requestPath="$1"; shift
+            curl -fsS -H "Authorization: Bearer $apiToken" -H "Content-Type: application/json" \
+              "http://127.0.0.1:5090$requestPath" "$@"
+          }
+          curl -fsS http://127.0.0.1:5090/ | grep -q panel.js
+          callPanel /api/https/certificate -d '{"names": ["127.0.0.1", "localhost"]}'
+          callPanel /api/https/ca.crt -o /tmp/ca.crt
+          openssl x509 -in /tmp/ca.crt -noout -subject | grep "YT-Download CA"
+          curl -fsS --cacert /tmp/ca.crt "https://127.0.0.1:$httpsPort/" | grep -q "El certificado funciona"
+          callPanel /api/https -X PUT -d '{"isActive": true}'
+          curl -fsS --cacert /tmp/ca.crt "https://127.0.0.1:$httpsPort/api/health"
+          curl -fsS --cacert /tmp/ca.crt "https://localhost:$httpsPort/api/health"
+          curl -fsS http://127.0.0.1:5090/api/health
+          # Tras reiniciarse, Caddy solo tiene HTTP hasta que la API le devuelve lo elegido, y la
+          # CA tiene que ser la misma.
+          docker compose restart caddy
+          curl -fsS --retry 20 --retry-delay 2 --retry-all-errors --cacert /tmp/ca.crt \
+            "https://127.0.0.1:$httpsPort/api/health"
+
+      - name: HTTPS con certificado de Tailscale simulado
         run: |
           openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj "/CN=prueba.red.ts.net" \
             -addext "subjectAltName=DNS:prueba.red.ts.net" -keyout certs/server.key -out certs/server.crt

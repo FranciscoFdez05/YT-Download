@@ -118,8 +118,11 @@ createFolders() {
             exit 1
         fi
     done
-    mkdir -p certs
-    chmod 700 certs
+    mkdir -p certs caddy
+    chmod 700 certs caddy
+    # Aqui y no en cada script: al actualizar desde una version sin HTTPS_PORT, quien se ejecuta
+    # es el docker-update.sh antiguo, que solo toma las funciones nuevas de este archivo.
+    chooseHttpsPort
 }
 
 # Pide o renueva el certificado de Tailscale, que caduca a los 90 dias. Tailscale solo lo
@@ -159,11 +162,31 @@ getServerUrl() {
 
 # Dice si en ese puerto escucha otro servicio. El que ya publica nuestro Caddy no cuenta: al
 # repetir el arranque esta en uso por nosotros. Sin "ss" no se puede saber y se da por libre.
+# El segundo argumento es el puerto de dentro del contenedor: 8080 (HTTP) o 8443 (HTTPS).
 isForeignPort() {
     command -v ss >/dev/null 2>&1 || return 1
     ss -ltnH "( sport = :$1 )" 2>/dev/null | grep -q . || return 1
-    docker compose port caddy 8080 2>/dev/null | grep -q ":$1\$" && return 1
+    docker compose port caddy "${2:-8080}" 2>/dev/null | grep -q ":$1\$" && return 1
     return 0
+}
+
+# Deja en .env un puerto libre para el HTTPS del panel. No pregunta ni se detiene: es facil que
+# PorfolioManager ya use el 5443 en este equipo, y Docker no arrancaria el proxy.
+chooseHttpsPort() {
+    configuredPort=$(getEnvValue HTTPS_PORT)
+    [ -n "$configuredPort" ] || configuredPort=5443
+    httpsPort="$configuredPort"
+    while [ "$httpsPort" = "$(getEnvValue PORT)" ] || isForeignPort "$httpsPort" 8443; do
+        httpsPort=$((httpsPort + 1))
+        if [ "$httpsPort" -gt 65535 ]; then
+            showError "no hay un puerto libre para el HTTPS." "Cambia HTTPS_PORT en .env."
+            exit 1
+        fi
+    done
+    if [ "$httpsPort" != "$configuredPort" ]; then
+        echo "AVISO: el puerto $configuredPort esta ocupado. El HTTPS del panel usara el $httpsPort." >&2
+    fi
+    setEnvValue HTTPS_PORT "$httpsPort"
 }
 
 # Pide /api/health por donde entra la extension: la direccion publicada y a traves de Caddy.

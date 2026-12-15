@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "YT-Download",
-  "version": "0.8.0",
+  "version": "0.9.0",
   "description": "Añade \"Descargar video\" al menú de tres puntos de YouTube y lo descarga a través de tu propio servidor.",
   "key": "MIIBIjANBgkqhkiG9w0BAQEFAAOCAQ8AMIIBCgKCAQEAktWkuNio7d5XL8p0dEXLz1zKppT61DC37KNH1JrCrh1/5zZQdHycPlYC85TpZW7++4rKAXslJj0gfLpYkZzyKnd02GGSeC+i5O5vbXfoK1BWkJh5FFGfbEtiiy2j1B2ZD1wC5jQA8Ul66ZbiDASigxABXfBSPpI2Wt7b67UIkMxV8tyvGNGvvMXhl2KmnYtaX8QQhqEGqjvDPOYDC4tfRv9XsAOgM5ovVvdYBOKL1xCJMWlL1Wae61s38gazfmh6+q7nRu2uFb3X+SS6/vHBLTxTJLVSw0NtEY5gBit+Eu4u86c21PMNDD4tsN+qL+KtHA8FcThO4llniSXS2/7TFwIDAQAB",
   "icons": {

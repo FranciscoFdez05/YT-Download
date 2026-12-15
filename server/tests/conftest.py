@@ -59,5 +59,10 @@ def createSettings(tmp_path: Path) -> Callable[..., Settings]:
         ticketTtlSeconds=120,
         rateLimitPerMinute=1000,
         autoUpdateYtDlp=False,
+        caddyMode="http",
+        bindAddress="192.168.1.50",
+        httpPort=5090,
+        httpsPort=5443,
+        caddyAdminUrl="",
     )
     return lambda **changes: replace(baseSettings, **changes)

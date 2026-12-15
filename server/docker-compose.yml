@@ -50,6 +50,12 @@ services:
     environment:
       <<: *appEnvironment
       API_TOKEN: ${API_TOKEN:?Falta en .env. Ejecuta ./docker-setup}
+      # Lo que necesita el panel para gestionar el HTTPS y mostrar las direcciones.
+      CADDY_ADMIN_URL: http://caddy:2019
+      CADDY_MODE: ${CADDY_MODE:-http}
+      BIND_ADDRESS: ${BIND_ADDRESS:-127.0.0.1}
+      PORT: ${PORT:-5090}
+      HTTPS_PORT: ${HTTPS_PORT:-5443}
     volumes: *appVolumes
     # Sin "ports": solo se llega a traves de Caddy.
     expose:
@@ -113,7 +119,8 @@ services:
       retries: 3
       start_period: 30s
 
-  # Unica puerta de entrada. Termina el HTTPS cuando se usa el certificado de Tailscale.
+  # Unica puerta de entrada. Termina el HTTPS, con el certificado de Tailscale o con el propio
+  # que se activa en el panel.
   caddy:
     container_name: YT-Download-caddy
     image: caddy:2.11.7-alpine@sha256:eb4d35b7452d1ab6171fbdbe8d9275b2301dad6dad92115d91e19fb9b24d510f
@@ -122,18 +129,21 @@ services:
     ports:
       # BIND_ADDRESS limita el servicio a una interfaz: la de la red local o la de Tailscale.
       - "${BIND_ADDRESS:-127.0.0.1}:${PORT:-5090}:8080"
+      # HTTPS con certificado propio. Nadie escucha en el hasta que se emite en el panel.
+      - "${BIND_ADDRESS:-127.0.0.1}:${HTTPS_PORT:-5443}:8443"
     environment:
-      # "http" o "https": que bloque del Caddyfile se usa.
-      CADDY_MODE: ${CADDY_MODE:-http}
       TAILSCALE_HOST: ${TAILSCALE_HOST:-localhost}
     volumes:
-      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      # "http" o "https": que configuracion se usa.
+      - ./Caddyfile.${CADDY_MODE:-http}:/etc/caddy/Caddyfile:ro
       - ./certs:/certs:ro
+      # La CA propia, con su clave privada. Solo la ve este contenedor. Si se borra, hay que
+      # instalar el certificado nuevo en cada equipo.
+      - ./caddy:/data
     # Tu usuario, que es el dueño del certificado: sin capacidades, ni root podria leerlo.
     user: "${PUID:-1000}:${PGID:-1000}"
     read_only: true
     tmpfs:
-      - /data:mode=1777
       - /config:mode=1777
     cap_drop:
       - ALL

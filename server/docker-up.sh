@@ -171,12 +171,14 @@ reloadCertificate
 echo
 echo "YT-Download $YTDOWNLOAD_VERSION levantado:"
 echo "  URL          : $(getServerUrl)"
+echo "  Panel web    : la misma URL, con el token"
 echo "  yt-dlp       : $(getYtDlpVersion || echo 'NO RESPONDE, mira docker compose logs')"
 echo "  Escribe como : uid $(id -u), gid $(id -g)"
 if [ "$(getEnvValue CADDY_MODE)" != "https" ]; then
     echo
-    echo "Sin HTTPS: el token y los videos viajan sin cifrar por la red. Para usar Tailscale con"
-    echo "HTTPS, deja BIND_ADDRESS vacio en .env y vuelve a ejecutar ./docker-setup."
+    echo "Por HTTP, el token y los videos viajan sin cifrar por la red. Puedes activar el HTTPS en"
+    echo "el panel web (puerto $(getEnvValue HTTPS_PORT)), o usar Tailscale con HTTPS: deja BIND_ADDRESS"
+    echo "vacio en .env y vuelve a ejecutar ./docker-setup."
 fi
 if [ "$isNewToken" -eq 1 ]; then
     echo

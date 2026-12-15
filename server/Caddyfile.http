@@ -1,0 +1,26 @@
+# Configuracion con la que arranca Caddy cuando CADDY_MODE=http: solo HTTP, para la red local o
+# para Tailscale, que ya cifra el tunel.
+#
+# El HTTPS con certificado propio se activa en el panel: la API genera la configuracion (ver
+# app/caddyProxy.py) y la carga en marcha. Si Caddy se reinicia vuelve a este archivo, y la API
+# aplica de nuevo lo que hubiera elegido.
+
+{
+	# Solo en la red interna de Docker: docker-compose.yml no publica este puerto. Quien llegue
+	# a el puede cambiar el proxy entero.
+	admin :2019
+	auto_https off
+}
+
+http://:8080 {
+	header -Server
+
+	# Las peticiones solo llevan una URL: un cuerpo mayor no es de la extension.
+	request_body {
+		max_size 16KB
+	}
+
+	# Sin la directiva "log" a proposito: la URL de descarga lleva el ticket y no debe
+	# quedar registrada.
+	reverse_proxy web:8000
+}

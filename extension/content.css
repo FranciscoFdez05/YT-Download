@@ -32,33 +32,153 @@ html[dark] .ytDlpMenuRow:focus-visible {
 
 #ytDlpToastContainer {
   position: fixed;
-  bottom: 24px;
+  /* Deja libre la esquina, donde el navegador muestra la URL del enlace bajo el cursor. */
+  bottom: 48px;
   left: 24px;
   z-index: 10000;
   display: flex;
   flex-direction: column;
   gap: 8px;
-  max-width: min(420px, calc(100vw - 48px));
+  width: min(360px, calc(100vw - 48px));
   pointer-events: none;
 }
 
 .ytDlpToast {
-  padding: 12px 16px;
-  border-radius: 8px;
-  background-color: #0f0f0f;
-  color: #f1f1f1;
-  box-shadow: 0 4px 16px rgba(0, 0, 0, 0.3);
+  --ytDlpSurface: #ffffff;
+  --ytDlpText: #0f0f0f;
+  --ytDlpSecondaryText: #606060;
+  --ytDlpBorder: rgba(0, 0, 0, 0.1);
+  --ytDlpTrack: rgba(0, 0, 0, 0.1);
+  --ytDlpAccent: #e1002d;
+  --ytDlpSuccess: #137333;
+  --ytDlpError: #b3261e;
+  display: flex;
+  align-items: center;
+  box-sizing: border-box;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--ytDlpBorder);
+  border-radius: 12px;
+  background-color: var(--ytDlpSurface);
+  color: var(--ytDlpText);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.3);
   font-family: "Roboto", "Arial", sans-serif;
   font-size: 14px;
   line-height: 20px;
-  overflow-wrap: anywhere;
+  animation: ytDlpToastEnter 0.2s ease-out;
 }
 
 html[dark] .ytDlpToast {
-  background-color: #f1f1f1;
-  color: #0f0f0f;
+  --ytDlpSurface: #282828;
+  --ytDlpText: #f1f1f1;
+  --ytDlpSecondaryText: #aaaaaa;
+  --ytDlpBorder: rgba(255, 255, 255, 0.1);
+  --ytDlpTrack: rgba(255, 255, 255, 0.2);
+  --ytDlpAccent: #ff3355;
+  --ytDlpSuccess: #81c995;
+  --ytDlpError: #f28b82;
 }
 
-.ytDlpToast.ytDlpToastError {
-  border-left: 4px solid #ff4e45;
+.ytDlpToastIcon {
+  display: flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  border-radius: 50%;
+  background-color: var(--ytDlpTrack);
+}
+
+.ytDlpToastIcon svg {
+  width: 20px;
+  height: 20px;
+  fill: currentColor;
+}
+
+.ytDlpToastSuccess .ytDlpToastIcon {
+  color: var(--ytDlpSuccess);
+}
+
+.ytDlpToastError .ytDlpToastIcon {
+  color: var(--ytDlpError);
+}
+
+.ytDlpToastBody {
+  flex: 1;
+  min-width: 0;
+}
+
+.ytDlpToastHeader {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-weight: 500;
+}
+
+.ytDlpToastLabel {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.ytDlpToastPercent {
+  flex: none;
+  font-variant-numeric: tabular-nums;
+}
+
+.ytDlpToastTitle {
+  overflow: hidden;
+  color: var(--ytDlpSecondaryText);
+  font-size: 12px;
+  line-height: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.ytDlpToastBar {
+  height: 4px;
+  margin-top: 8px;
+  overflow: hidden;
+  border-radius: 2px;
+  background-color: var(--ytDlpTrack);
+}
+
+.ytDlpToastBarFill {
+  height: 100%;
+  border-radius: 2px;
+  background-color: var(--ytDlpAccent);
+  transition: width 0.4s ease-out;
+}
+
+.ytDlpToastBarIndeterminate .ytDlpToastBarFill {
+  width: 35%;
+  transition: none;
+  animation: ytDlpToastSlide 1.4s ease-in-out infinite;
+}
+
+@keyframes ytDlpToastEnter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+
+@keyframes ytDlpToastSlide {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(286%);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ytDlpToast,
+  .ytDlpToastBarIndeterminate .ytDlpToastBarFill {
+    animation: none;
+  }
+
+  .ytDlpToastBarFill {
+    transition: none;
+  }
 }

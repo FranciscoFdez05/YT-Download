@@ -3,6 +3,20 @@
 Los cambios relevantes de cada versión se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.9.0] - 2026-12-15
+
+### Extensión
+
+- Avisos de descarga rediseñados: título del video, barra de progreso e icono de resultado, sin quedar tapados por la URL que muestra el navegador.
+
+### Servidor
+
+- Panel web en la URL del servidor, con el mismo token que la extensión.
+- Gestión del contenido temporal: espacio en uso, lista de videos, cancelar o borrar uno, y borrar todos los terminados.
+- Caducidad, tamaño máximo y espacio libre mínimo, editables en el panel sin reiniciar.
+- HTTPS con certificado propio, sin Tailscale: se emite, se instala y se activa desde el panel. Usa su propio puerto, `HTTPS_PORT`, y el HTTP sigue funcionando.
+- La API de administración de Caddy está activa en la red interna de Docker, sin publicarse. Con el certificado de Tailscale sigue desactivada.
+
 ## [0.8.0] - 2026-12-15
 
 Primera versión publicada.

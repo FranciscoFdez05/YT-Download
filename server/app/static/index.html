@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>YT-Download: panel</title>
+  <link rel="icon" href="data:,">
+  <link rel="stylesheet" href="/panel/panel.css">
+</head>
+<body>
+  <main>
+    <header>
+      <h1>YT-Download</h1>
+      <button id="logoutButton" type="button" class="secondary" hidden>Salir</button>
+    </header>
+    <noscript>El panel necesita JavaScript.</noscript>
+
+    <form id="loginForm" hidden>
+      <label for="tokenInput">Token</label>
+      <input id="tokenInput" type="password" autocomplete="current-password" spellcheck="false" required>
+      <p class="hint">El mismo que usa la extensión. En el servidor: <code>grep API_TOKEN .env</code></p>
+      <div class="buttons"><button type="submit">Entrar</button></div>
+      <p id="loginMessage" class="message" role="status"></p>
+    </form>
+
+    <div id="panel" hidden>
+      <nav aria-label="Secciones">
+        <button type="button" class="tab" data-section="storageSection" aria-pressed="true">Contenido temporal</button>
+        <button type="button" class="tab" data-section="httpsSection" aria-pressed="false">HTTPS</button>
+      </nav>
+
+      <section id="storageSection">
+        <h2>Espacio</h2>
+        <progress id="usageBar" max="1" value="0" aria-labelledby="usageText"></progress>
+        <p id="usageText"></p>
+
+        <h2>Videos en el servidor</h2>
+        <p id="emptyText" class="hint">No hay ningún video.</p>
+        <ul id="jobList"></ul>
+        <div class="buttons">
+          <button id="clearButton" type="button" class="secondary">Borrar todos los terminados</button>
+        </div>
+        <p id="jobsMessage" class="message" role="status"></p>
+
+        <h2>Límites</h2>
+        <form id="limitsForm">
+          <label for="fileTtlInput">Minutos que se conserva un video sin recoger</label>
+          <input id="fileTtlInput" type="number" min="1" max="1440" step="1" required>
+          <label for="maxTmpInput">Tamaño máximo de la carpeta temporal (GB)</label>
+          <input id="maxTmpInput" type="number" min="0.1" max="10000" step="any" required>
+          <label for="minFreeInput">Espacio que debe quedar libre en el disco (GB)</label>
+          <input id="minFreeInput" type="number" min="0" max="10000" step="any" required>
+          <p id="limitsSource" class="hint"></p>
+          <div class="buttons">
+            <button type="submit">Guardar límites</button>
+            <button id="resetLimitsButton" type="button" class="secondary">Volver a los del .env</button>
+          </div>
+          <p id="limitsMessage" class="message" role="status"></p>
+        </form>
+      </section>
+
+      <section id="httpsSection" hidden>
+        <h2>Estado</h2>
+        <p id="httpsStatus">Comprobando...</p>
+        <ul id="certificateList"></ul>
+
+        <div id="httpsControls" hidden>
+          <h2>1. Emitir el certificado</h2>
+          <form id="certificateForm">
+            <label for="namesInput">Direcciones por las que entras al servidor</label>
+            <textarea id="namesInput" rows="3" spellcheck="false" required></textarea>
+            <p class="hint">Una por línea, sin puerto. El certificado solo vale para estas. Admite una IP y varios nombres.</p>
+            <div class="buttons"><button id="issueButton" type="submit">Emitir certificado</button></div>
+          </form>
+
+          <h2>2. Instalarlo en cada equipo</h2>
+          <div class="buttons">
+            <button id="downloadButton" type="button" class="secondary">Descargar certificado</button>
+            <button id="testButton" type="button" class="secondary">Comprobar en este equipo</button>
+          </div>
+          <ul class="hint">
+            <li><strong>Windows</strong>: abre el archivo, pulsa Instalar certificado, Equipo local, y elige el almacén Entidades de certificación raíz de confianza.</li>
+            <li><strong>macOS</strong>: ábrelo en Acceso a Llaveros y márcalo como Confiar siempre.</li>
+            <li><strong>Linux</strong>: impórtalo en el navegador, en Configuración, Certificados, Entidades emisoras.</li>
+          </ul>
+          <p class="hint">Reinicia el navegador después. Instálalo solo en tus equipos y descárgalo desde una red de confianza.</p>
+
+          <h2>3. Activar</h2>
+          <p class="hint">El acceso por HTTP sigue funcionando. Al terminar, cambia la URL en las opciones de la extensión.</p>
+          <div class="buttons"><button id="activeButton" type="button"></button></div>
+          <p id="httpsMessage" class="message" role="status"></p>
+        </div>
+      </section>
+    </div>
+  </main>
+  <script src="/panel/panel.js"></script>
+</body>
+</html>

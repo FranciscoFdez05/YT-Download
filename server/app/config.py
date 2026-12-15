@@ -5,12 +5,12 @@ import os
 import re
 import sys
 from collections.abc import Mapping
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 # docker-up.sh y docker-update.sh leen esta linea para etiquetar la imagen.
-appVersion = "0.8.0"
+appVersion = "0.9.0"
 
 minTokenLength = 32
 bytesPerMegabyte = 1024 * 1024
@@ -46,6 +46,13 @@ class Settings:
     ticketTtlSeconds: int
     rateLimitPerMinute: int
     autoUpdateYtDlp: bool
+    # Como se llega al servidor desde fuera. Los puertos son los publicados por Docker.
+    caddyMode: str
+    bindAddress: str
+    httpPort: int
+    httpsPort: int
+    # Vacia si no hay un Caddy que gestionar, como al ejecutar la API sin Docker.
+    caddyAdminUrl: str
 
 
 def readNumber(
@@ -79,6 +86,28 @@ def readNumber(
     return value
 
 
+def applyStorageLimits(settings: Settings, source: Mapping[str, str]) -> Settings:
+    """Cambia los limites de los archivos temporales, que tambien se editan desde el panel.
+
+    Args:
+        settings: Configuracion de partida.
+        source: Valores con los nombres de las variables de entorno. Si falta alguno se usa
+            el de fabrica.
+
+    Returns:
+        Configuracion con los limites nuevos.
+
+    Raises:
+        ConfigError: Si algun valor no es valido.
+    """
+    return replace(
+        settings,
+        maxTmpBytes=int(readNumber(source, "MAX_TMP_GB", 5, 0.1, 10000) * bytesPerGigabyte),
+        minFreeBytes=int(readNumber(source, "MIN_FREE_GB", 2, 0, 10000) * bytesPerGigabyte),
+        fileTtlSeconds=int(readNumber(source, "FILE_TTL_MINUTES", 30, 1, 1440) * 60),
+    )
+
+
 def loadSettings(environment: Mapping[str, str] | None = None, requireToken: bool = True) -> Settings:
     """Construye la configuracion a partir del entorno.
 
@@ -102,23 +131,29 @@ def loadSettings(environment: Mapping[str, str] | None = None, requireToken: boo
     if not extensionIdPattern.fullmatch(allowedExtensionId):
         raise ConfigError("ALLOWED_EXTENSION_ID no es un ID de extensión válido (32 letras de la a a la p).")
 
-    return Settings(
+    settings = Settings(
         apiToken=apiToken,
         allowedExtensionId=allowedExtensionId,
         downloadDir=Path(source.get("DOWNLOAD_DIR") or "/app/downloads"),
         dataDir=Path(source.get("DATA_DIR") or "/app/data"),
         logsDir=Path(source.get("LOGS_DIR") or "/app/logs"),
-        maxTmpBytes=int(readNumber(source, "MAX_TMP_GB", 5, 0.1, 10000) * bytesPerGigabyte),
-        minFreeBytes=int(readNumber(source, "MIN_FREE_GB", 2, 0, 10000) * bytesPerGigabyte),
+        maxTmpBytes=0,
+        minFreeBytes=0,
         maxVideoMinutes=int(readNumber(source, "MAX_VIDEO_MINUTES", 120, 1, 1440)),
         maxFilesizeBytes=int(readNumber(source, "MAX_FILESIZE_MB", 2048, 1, 1000000) * bytesPerMegabyte),
         maxConcurrentJobs=int(readNumber(source, "MAX_CONCURRENT_JOBS", 1, 1, 8)),
         maxQueue=int(readNumber(source, "MAX_QUEUE", 10, 1, 100)),
-        fileTtlSeconds=int(readNumber(source, "FILE_TTL_MINUTES", 30, 1, 1440) * 60),
+        fileTtlSeconds=0,
         ticketTtlSeconds=int(readNumber(source, "TICKET_TTL_SECONDS", 120, 10, 600)),
         rateLimitPerMinute=int(readNumber(source, "RATE_LIMIT_PER_MINUTE", 240, 10, 10000)),
         autoUpdateYtDlp=source.get("AUTO_UPDATE_YTDLP", "true").strip().lower() in {"1", "true", "yes", "si"},
+        caddyMode=source.get("CADDY_MODE", "").strip() or "http",
+        bindAddress=source.get("BIND_ADDRESS", "").strip(),
+        httpPort=int(readNumber(source, "PORT", 5090, 1, 65535)),
+        httpsPort=int(readNumber(source, "HTTPS_PORT", 5443, 1, 65535)),
+        caddyAdminUrl=source.get("CADDY_ADMIN_URL", "").strip().rstrip("/"),
     )
+    return applyStorageLimits(settings, source)
 
 
 def configureLogging(logsDir: Path, fileName: str) -> None:

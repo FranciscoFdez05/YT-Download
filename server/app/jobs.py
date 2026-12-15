@@ -291,6 +291,75 @@ class JobManager:
             raise JobNotFoundError
         return job
 
+    def listJobs(self) -> list[dict[str, Any]]:
+        """Describe todos los trabajos para el panel, en el orden en que se pidieron.
+
+        Returns:
+            Estados serializables a JSON, con la calidad y lo que falta para que caduquen.
+        """
+        snapshots = []
+        with self.lock:
+            for job in list(self.jobs.values()):
+                try:
+                    snapshot = self.getSnapshot(job.jobId)
+                except JobNotFoundError:
+                    # El worker acaba de borrar su archivo por caducidad.
+                    continue
+                isExpiring = job.status == JobStatus.ready and not job.isTransferring
+                remainingSeconds = max(0, int(job.readyAt + self.settings.fileTtlSeconds - self.clock()))
+                snapshots.append({
+                    **snapshot,
+                    "quality": job.quality,
+                    "isTransferring": job.isTransferring,
+                    "expiresInSeconds": remainingSeconds if isExpiring else None,
+                })
+        return snapshots
+
+    def discard(self, jobId: str) -> None:
+        """Cancela o borra un trabajo, salvo que se este enviando a un navegador.
+
+        Args:
+            jobId: Trabajo.
+
+        Raises:
+            JobNotFoundError: Si no existe.
+            JobNotReadyError: Si se esta enviando.
+        """
+        with self.lock:
+            if self.getJob(jobId).isTransferring:
+                raise JobNotReadyError
+            self.cancel(jobId)
+
+    def clearFinished(self) -> int:
+        """Borra los videos listos y olvida los fallidos. Respeta las descargas en marcha.
+
+        Returns:
+            Numero de trabajos borrados.
+        """
+        with self.lock:
+            finishedJobs = [
+                job
+                for job in self.jobs.values()
+                if job.status in {JobStatus.ready, JobStatus.error} and not job.isTransferring
+            ]
+            for job in finishedJobs:
+                self.removeJob(job)
+        logger.info("Limpieza desde el panel: %d trabajos borrados", len(finishedJobs))
+        return len(finishedJobs)
+
+    def updateSettings(self, settings: Settings) -> None:
+        """Cambia los limites en marcha.
+
+        Args:
+            settings: Configuracion nueva.
+        """
+        with self.lock:
+            self.settings = settings
+            # La caducidad de los videos listos esta escrita en disco, para el worker.
+            for job in self.jobs.values():
+                if job.status == JobStatus.ready:
+                    self.renewLease(job)
+
     def cancel(self, jobId: str) -> None:
         """Cancela un trabajo y borra todo su rastro.
 

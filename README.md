@@ -33,6 +33,7 @@ Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descar
 - **Progreso real**: un aviso muestra el porcentaje, el procesado y el motivo si algo falla.
 - **Nada se acumula**: el servidor borra cada video en cuanto lo entrega y limpia los que nadie recoge.
 - **Calidad a elegir**: la mejor disponible, 1080p, 720p, 480p o solo audio.
+- **Panel web**: muestra y borra los videos temporales, cambia sus límites y activa el HTTPS.
 - **yt-dlp al día**: se actualiza solo cada día y vuelve a la versión anterior si la nueva no funciona.
 - **Actualizaciones seguras**: `docker-update.sh` comprueba la versión nueva y, si falla, recupera la anterior.
 
@@ -42,7 +43,7 @@ Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descar
 |---|---|
 | **El servidor** | Raspberry Pi u otro equipo con Linux de 64 bits (arm64 o amd64), git y [Docker Engine](https://docs.docker.com/engine/install/) con Compose v2. El instalador ofrece ponerlos si faltan |
 | **La extensión** | Vivaldi, Chrome, Edge, Brave u otro navegador basado en Chromium |
-| **Acceso con HTTPS** | [Tailscale](https://tailscale.com/download) en el servidor y en el PC (recomendado) |
+| **Acceso con HTTPS** | [Tailscale](https://tailscale.com/download) en el servidor y en el PC (recomendado), o instalar en el PC el certificado del [panel web](#panel-web) |
 | **Desarrollar** | Python 3.12 o superior |
 
 También se puede construir en una Raspberry con sistema de 32 bits (armv7). Ahí usa QuickJS en lugar de Deno para resolver los desafíos de YouTube, que es más lento. Para saber cuál tienes, ejecuta `dpkg --print-architecture`.
@@ -58,6 +59,15 @@ curl -fsSL https://raw.githubusercontent.com/FranciscoFdez05/YT-Download/main/in
 ```
 
 Ofrece instalar git y Docker si faltan, descarga el proyecto en `~/YT-Download`, pregunta desde dónde vas a acceder y el puerto, y arranca el servidor. Al terminar muestra la **URL** y el **token** para la extensión. El token solo aparece esa vez.
+
+<p align="center">
+  <img src="docs/images/terminal.png" alt="Terminal al terminar la instalación, con la URL recuadrada y el token tachado" width="600">
+</p>
+
+Copia los dos datos, que se usan en el [paso 3](#3-extensión):
+
+- **URL**: la recuadrada en rojo, completa, con `http://` y el puerto. La tuya tendrá otra dirección y, si no lo cambias, el puerto `5090`.
+- **Token**: la línea tachada en la imagen. No lo compartas.
 
 <details>
 <summary>Instalación manual</summary>
@@ -92,7 +102,12 @@ El certificado dura 90 días. `docker-up.sh` y `docker-update.sh` lo renuevan, a
 1. En tu PC, descarga [YT-Download-extension.zip](https://github.com/FranciscoFdez05/YT-Download/releases/latest/download/YT-Download-extension.zip) y extráelo en una carpeta definitiva: el navegador lee la extensión de ahí.
 2. Abre `chrome://extensions` (en Vivaldi, `vivaldi://extensions`) y activa el **modo de desarrollador**.
 3. Pulsa **Cargar descomprimida** y elige la carpeta `YT-Download-extension`.
-4. En las opciones, que se abren solas, pega la URL y el token, y pulsa **Guardar**. El navegador pedirá permiso para acceder a tu servidor.
+4. En las opciones, que se abren solas, pega la URL y el token del [paso 1](#1-servidor), elige la calidad y pulsa **Guardar**. El navegador pedirá permiso para acceder a tu servidor: acéptalo y aparecerá **Opciones guardadas**.
+
+   <p align="center">
+     <img src="docs/images/vistaWeb.png" alt="Opciones de la extensión con la URL, el token y la calidad rellenos" width="500">
+   </p>
+
 5. Pulsa **Probar conexión**. Debe mostrar la versión de yt-dlp y el espacio libre.
 
 ### Configuración
@@ -105,7 +120,8 @@ Los ajustes están en `server/.env`. Después de cambiarlos, ejecuta `./docker-u
 | `ALLOWED_EXTENSION_ID` | ID de la extensión. Es fijo, no hace falta cambiarlo | `gpeidapjlomcejcdanfeghhkgcanmnhl` |
 | `BIND_ADDRESS` | Dirección del servidor en la que escucha. Vacía, `docker-setup` la pregunta | |
 | `PORT` | Puerto | `5090` |
-| `CADDY_MODE` | `http` o `https` | `http` |
+| `HTTPS_PORT` | Puerto del HTTPS del [panel web](#panel-web). Si está ocupado, los scripts eligen el siguiente libre | `5443` |
+| `CADDY_MODE` | `https` usa el certificado de Tailscale. Para el HTTPS del panel, déjalo en `http` | `http` |
 | `TAILSCALE_HOST` | Nombre del servidor en Tailscale, para HTTPS | |
 | `DOWNLOAD_DIR` | Carpeta de videos temporales | `./downloads` |
 | `DATA_DIR`, `LOGS_DIR` | Carpetas de datos y de logs | `./data`, `./logs` |
@@ -125,6 +141,23 @@ Los ajustes están en `server/.env`. Después de cambiarlos, ejecuta `./docker-u
 1. Pulsa los tres puntos de un video en YouTube.
 2. Elige **Descargar video**.
 3. Mantén abierta la pestaña hasta el aviso **Descarga completada**. El archivo aparece en la carpeta de descargas del navegador.
+
+### Panel web
+
+Abre la URL del servidor en el navegador, por ejemplo `http://192.168.1.50:5090`, y entra con el token.
+
+**Contenido temporal** muestra el espacio en uso y los videos del servidor. Puedes cancelar o borrar cada uno, borrar todos los terminados y cambiar los límites `FILE_TTL_MINUTES`, `MAX_TMP_GB` y `MIN_FREE_GB` sin reiniciar. Lo elegido aquí prevalece sobre el `.env` hasta que pulses **Volver a los del .env**.
+
+**HTTPS** cifra la conexión sin Tailscale, con un certificado del propio servidor:
+
+1. **Emitir certificado**, con la IP y los nombres por los que entras. Solo vale para esas direcciones.
+2. **Descargar certificado** e instalarlo en cada equipo como entidad de confianza. Reinicia el navegador y pulsa **Comprobar en este equipo**.
+3. **Activar HTTPS** y cambiar la URL de la extensión a `https://`, con el puerto `HTTPS_PORT`.
+
+El acceso por HTTP sigue abierto para que un problema con el certificado no te deje fuera. El token solo viaja cifrado si usas la URL `https://`.
+
+> [!IMPORTANT]
+> `server/caddy/` contiene la clave privada del certificado: quien la consiga podría suplantar cualquier web ante tus equipos. No la compartas. Si la borras, tendrás que instalar el certificado nuevo en todos. Si no te fías de la red, no lo descargues por HTTP: copia por SSH `server/caddy/caddy/pki/authorities/local/root.crt`.
 
 ### Mantenimiento del servidor
 
@@ -180,7 +213,7 @@ Para no desgastar la tarjeta SD, cambia `DOWNLOAD_DIR` por una carpeta de:
 > No expongas este servidor a internet ni abras su puerto en el router. Está pensado para la red local, Tailscale o WireGuard.
 
 - `BIND_ADDRESS` lo limita a una sola interfaz de red. Evita `0.0.0.0`, que escucha en todas.
-- Toda la API exige el token, salvo `/api/health`, que no da información. Diez tokens incorrectos en un minuto bloquean la IP.
+- Toda la API exige el token, salvo `/api/health`, que no da información. La página del panel es pública, pero no contiene datos. Diez tokens incorrectos en un minuto bloquean la IP.
 - El archivo se pide con un enlace firmado, de un solo uso y que caduca en 2 minutos.
 - Solo se aceptan videos de youtube.com y youtu.be. A yt-dlp le llega una URL reconstruida a partir del ID, nunca el texto recibido.
 - Los contenedores corren con tu usuario, sin privilegios y en solo lectura, salvo las carpetas montadas.
@@ -195,9 +228,11 @@ Para no desgastar la tarjeta SD, cambia `DOWNLOAD_DIR` por una carpeta de:
 | `worker` | `YT-Download-worker` | Limpieza cada minuto y actualización diaria de yt-dlp |
 | `caddy` | `YT-Download-caddy` | Única puerta de entrada, con o sin HTTPS |
 
+El panel cambia el HTTPS por la API de administración de Caddy, que solo es accesible en la red interna de Docker. Con el certificado de Tailscale está desactivada.
+
 La API es un único proceso porque el estado de las descargas vive en memoria, para no escribir en la tarjeta SD.
 
-El despliegue sigue el de [PorfolioManager](https://github.com/FranciscoFdez05/PorfolioManager), sin dos de sus servicios: el actualizador del sistema (`tools/actualizador`), que atiende un botón de un panel web que aquí no existe, y el vigilante de Telegram, porque la propia extensión avisa si el servidor no responde.
+El despliegue sigue el de [PorfolioManager](https://github.com/FranciscoFdez05/PorfolioManager), sin dos de sus servicios: el actualizador del sistema (`tools/actualizador`), que atiende un botón que este panel web no tiene, y el vigilante de Telegram, porque la propia extensión avisa si el servidor no responde.
 
 ### Limitaciones conocidas
 

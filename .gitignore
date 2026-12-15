@@ -17,3 +17,4 @@ venv/
 /server/logs/
 /server/downloads/
 /server/certs/
+/server/caddy/

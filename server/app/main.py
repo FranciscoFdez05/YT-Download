@@ -24,9 +24,11 @@ from starlette.exceptions import HTTPException as StarletteHttpException
 from starlette.types import Receive, Scope, Send
 
 from .auth import RateLimiter, TicketManager, isValidAuthorization
+from .caddyProxy import CaddyProxy
 from .cleanup import getFolderBytes
 from .config import Settings, appVersion, configureLogging, loadSettings
 from .downloader import Downloader
+from .httpsManager import HttpsManager, ProxyProtocol
 from .jobs import (
     DownloaderProtocol,
     JobManager,
@@ -36,6 +38,8 @@ from .jobs import (
     QueueFullError,
     StorageFullError,
 )
+from .panelRoutes import createPanelRouter
+from .runtimeSettings import StorageLimitsStore
 from .urlValidator import InvalidUrlError, parseVideoUrl
 from .ytdlpUpdater import UpdateError, getActiveOverride, readVersion
 
@@ -232,12 +236,17 @@ class FileTransferResponse(StreamingResponse):
                 await anyio.to_thread.run_sync(self.onFinish, self.isComplete)
 
 
-def createApp(settings: Settings | None = None, downloader: DownloaderProtocol | None = None) -> FastAPI:
+def createApp(
+    settings: Settings | None = None,
+    downloader: DownloaderProtocol | None = None,
+    proxy: ProxyProtocol | None = None,
+) -> FastAPI:
     """Crea la aplicacion.
 
     Args:
         settings: Configuracion. Por defecto, la de las variables de entorno.
         downloader: Quien descarga los videos. Sustituible en los tests.
+        proxy: Proxy que termina el HTTPS. Por defecto, el Caddy de la configuracion.
 
     Returns:
         Aplicacion lista para uvicorn.
@@ -250,16 +259,22 @@ def createApp(settings: Settings | None = None, downloader: DownloaderProtocol |
         configureLogging(appSettings.logsDir, "api.log")
 
     tickets = TicketManager(appSettings.ticketTtlSeconds)
-    manager = JobManager(appSettings, downloader or Downloader(appSettings), tickets.revoke)
+    limitsStore = StorageLimitsStore(appSettings)
+    manager = JobManager(limitsStore.load(), downloader or Downloader(appSettings), tickets.revoke)
     guard = RequestGuard(appSettings)
     versionReader = VersionReader(appSettings.dataDir)
+    if proxy is None and appSettings.caddyAdminUrl:
+        proxy = CaddyProxy(appSettings.caddyAdminUrl)
+    httpsManager = HttpsManager(appSettings.dataDir, proxy, appSettings.caddyMode == "https")
 
     @asynccontextmanager
     async def lifespan(app: FastAPI) -> AsyncIterator[None]:
         """Arranca la cola con el servidor y la detiene con el."""
         await anyio.to_thread.run_sync(manager.start)
+        httpsManager.start()
         logger.info("YT-Download %s en marcha", appVersion)
         yield
+        httpsManager.stop()
         await anyio.to_thread.run_sync(manager.stop)
 
     # Sin documentacion publica: describiria la API a cualquiera de la red.
@@ -272,6 +287,7 @@ def createApp(settings: Settings | None = None, downloader: DownloaderProtocol |
         allow_headers=["Authorization", "Content-Type"],
     )
     registerErrorHandlers(app)
+    app.include_router(createPanelRouter(appSettings, guard.checkToken, manager, limitsStore, httpsManager))
 
     @app.get("/api/health")
     def getHealth() -> dict[str, bool]:
@@ -288,7 +304,7 @@ def createApp(settings: Settings | None = None, downloader: DownloaderProtocol |
             "activeJobs": activeJobs,
             "queuedJobs": queuedJobs,
             "tmpUsedBytes": getFolderBytes(appSettings.downloadDir),
-            "tmpMaxBytes": appSettings.maxTmpBytes,
+            "tmpMaxBytes": manager.settings.maxTmpBytes,
             "freeBytes": shutil.disk_usage(appSettings.downloadDir).free,
         }
 

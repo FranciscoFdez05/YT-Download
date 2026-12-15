@@ -54,6 +54,8 @@ const checkStatusMessageType = "checkStatus";
 const videoIdPattern = /^[A-Za-z0-9_-]{11}$/;
 const svgNamespace = "http://www.w3.org/2000/svg";
 const downloadIconPath = "M11 3h2v9.6l3.3-3.3 1.4 1.4L12 16.4l-5.7-5.7 1.4-1.4 3.3 3.3V3ZM4 19h16v2H4v-2Z";
+const successIconPath = "M9.5 17.6 4.2 12.3l1.4-1.4 3.9 3.9 8.9-8.9 1.4 1.4L9.5 17.6Z";
+const errorIconPath = "M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm-1 5h2v7h-2V7Zm0 8.5h2v2h-2v-2Z";
 
 // Margen para que YouTube cree y pinte el menu. Despues se deja de observar el DOM.
 const menuWatchMs = 10000;
@@ -119,12 +121,12 @@ function isVisible(element) {
   return element.offsetHeight > 0;
 }
 
-function createDownloadIcon() {
+function createIcon(iconPath) {
   const iconElement = document.createElementNS(svgNamespace, "svg");
   iconElement.setAttribute("viewBox", "0 0 24 24");
   iconElement.setAttribute("aria-hidden", "true");
   const pathElement = document.createElementNS(svgNamespace, "path");
-  pathElement.setAttribute("d", downloadIconPath);
+  pathElement.setAttribute("d", iconPath);
   iconElement.append(pathElement);
   return iconElement;
 }
@@ -158,7 +160,7 @@ function createDownloadRow(referenceRow, videoUrl) {
 
   const labelElement = document.createElement("span");
   labelElement.textContent = rowLabel;
-  downloadRow.append(createDownloadIcon(), labelElement);
+  downloadRow.append(createIcon(downloadIconPath), labelElement);
   copyRowStyle(referenceRow, downloadRow);
 
   const activateRow = (event) => {
@@ -258,17 +260,68 @@ function getToastContainer() {
   return toastContainer;
 }
 
+function createToastPart(tagName, partName) {
+  const partElement = document.createElement(tagName);
+  partElement.className = `ytDlpToast${partName}`;
+  return partElement;
+}
+
 function showToast(text) {
-  const toastElement = document.createElement("div");
-  toastElement.className = "ytDlpToast";
-  toastElement.textContent = text;
+  const toastElement = createToastPart("div", "");
+  const iconElement = createToastPart("div", "Icon");
+  iconElement.append(createIcon(downloadIconPath));
+
+  const percentElement = createToastPart("span", "Percent");
+  // El contenedor es una region viva: sin esto, un lector de pantalla leeria cada porcentaje.
+  percentElement.setAttribute("aria-hidden", "true");
+  const headerElement = createToastPart("div", "Header");
+  headerElement.append(createToastPart("span", "Label"), percentElement);
+
+  const barElement = createToastPart("div", "Bar");
+  barElement.setAttribute("role", "progressbar");
+  barElement.setAttribute("aria-label", "Progreso de la descarga");
+  barElement.setAttribute("aria-valuemin", "0");
+  barElement.setAttribute("aria-valuemax", "100");
+  barElement.append(createToastPart("div", "BarFill"));
+
+  const bodyElement = createToastPart("div", "Body");
+  bodyElement.append(headerElement, createToastPart("div", "Title"), barElement);
+  toastElement.append(iconElement, bodyElement);
+  updateToast(toastElement, { text });
   getToastContainer().append(toastElement);
   return toastElement;
 }
 
-function finishToast(toastElement, text, isError = false) {
-  toastElement.textContent = text;
-  toastElement.classList.toggle("ytDlpToastError", isError);
+// Sin percent, la barra indica actividad sin un avance concreto.
+function updateToast(toastElement, { text, percent = null, title }) {
+  const labelElement = toastElement.querySelector(".ytDlpToastLabel");
+  // Reescribir el mismo texto haria que los lectores de pantalla lo repitieran.
+  if (labelElement.textContent !== text) {
+    labelElement.textContent = text;
+  }
+  // No todas las respuestas traen el titulo: se conserva el ultimo conocido.
+  const titleElement = toastElement.querySelector(".ytDlpToastTitle");
+  if (title && titleElement.textContent !== title) {
+    titleElement.textContent = title;
+  }
+
+  const hasPercent = percent !== null;
+  const barElement = toastElement.querySelector(".ytDlpToastBar");
+  toastElement.querySelector(".ytDlpToastPercent").textContent = hasPercent ? `${percent}%` : "";
+  toastElement.querySelector(".ytDlpToastBarFill").style.width = hasPercent ? `${percent}%` : "";
+  barElement.classList.toggle("ytDlpToastBarIndeterminate", !hasPercent);
+  if (hasPercent) {
+    barElement.setAttribute("aria-valuenow", percent);
+  } else {
+    barElement.removeAttribute("aria-valuenow");
+  }
+}
+
+function finishToast(toastElement, { text, title, isError = false }) {
+  updateToast(toastElement, { text, title });
+  toastElement.querySelector(".ytDlpToastBar").remove();
+  toastElement.querySelector(".ytDlpToastIcon").replaceChildren(createIcon(isError ? errorIconPath : successIconPath));
+  toastElement.classList.add(isError ? "ytDlpToastError" : "ytDlpToastSuccess");
   setTimeout(() => toastElement.remove(), isError ? errorToastMs : successToastMs);
 }
 
@@ -292,19 +345,19 @@ async function sendToBackground(message) {
   }
 }
 
-function getStatusText({ status, percent }) {
+function getProgress({ status, percent, title }) {
   const roundedPercent = Math.floor(percent ?? 0);
   switch (status) {
     case "queued":
-      return "En cola...";
+      return { text: "En cola...", title };
     case "downloading":
-      return `Descargando ${roundedPercent}%`;
+      return { text: "Descargando", percent: roundedPercent, title };
     case "merging":
-      return "Procesando...";
+      return { text: "Procesando...", title };
     case "transferring":
-      return `Guardando en tu PC ${roundedPercent}%`;
+      return { text: "Guardando en tu PC", percent: roundedPercent, title };
     default:
-      return "Descargando...";
+      return { text: "Descargando...", title };
   }
 }
 
@@ -316,18 +369,18 @@ async function followJob(jobId, toastElement) {
     await wait(statusIntervalMs);
     const response = await sendToBackground({ type: checkStatusMessageType, jobId });
     if (response.ok && response.status === "completed") {
-      finishToast(toastElement, response.title ? `Descarga completada: ${response.title}` : "Descarga completada");
+      finishToast(toastElement, { text: "Descarga completada", title: response.title });
       return;
     }
     if (response.ok) {
       failedChecks = 0;
-      toastElement.textContent = getStatusText(response);
+      updateToast(toastElement, getProgress(response));
       continue;
     }
     // Un corte de red breve no significa que la descarga haya fallado.
     failedChecks += 1;
     if (!response.isTemporary || failedChecks >= maxFailedChecks) {
-      finishToast(toastElement, response.error, true);
+      finishToast(toastElement, { text: response.error, isError: true });
       return;
     }
   }
@@ -337,10 +390,10 @@ async function requestDownload(videoUrl) {
   const toastElement = showToast("Enviando al servidor...");
   const response = await sendToBackground({ type: downloadMessageType, url: videoUrl });
   if (!response.ok) {
-    finishToast(toastElement, response.error, true);
+    finishToast(toastElement, { text: response.error, isError: true });
     return;
   }
-  toastElement.textContent = "En cola...";
+  updateToast(toastElement, { text: "En cola..." });
   await followJob(response.jobId, toastElement);
 }
 

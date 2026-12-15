@@ -6,7 +6,7 @@
 *.py text eol=lf
 docker-setup text eol=lf
 Dockerfile text eol=lf
-Caddyfile text eol=lf
+Caddyfile.* text eol=lf
 .env.example text eol=lf
 *.yml text eol=lf
 requirements*.txt text eol=lf
