@@ -4,6 +4,8 @@
 // No hay temporizadores: es el content script quien pregunta cada poco, y cada mensaje
 // mantiene vivo este proceso, que Chrome detiene tras 30 s sin actividad.
 
+importScripts("settings.js");
+
 const requestTimeoutMs = 15000;
 const jobIdPattern = /^[0-9a-f]{32}$/;
 const videoUrlPattern = /^https:\/\/www\.youtube\.com\/watch\?v=[A-Za-z0-9_-]{11}$/;
@@ -178,18 +180,82 @@ async function testConnection({ serverUrl, token }) {
   return { ytDlpVersion, freeBytes, version };
 }
 
+// --- Configuracion desde el panel del servidor ---
+
+// El puente esta en todos los puertos del servidor, porque los permisos no los distinguen. Solo
+// se atiende a la URL configurada: en otro puerto puede haber una web distinta.
+async function loadPanelConfig(sender) {
+  const savedConfig = await chrome.storage.local.get(["serverUrl", "token", "quality"]);
+  return savedConfig.serverUrl && new URL(sender.url).origin === savedConfig.serverUrl ? savedConfig : null;
+}
+
+// Combina lo escrito en el panel con lo guardado: sin token nuevo, se conserva el actual.
+async function readPanelForm(message, sender) {
+  const savedConfig = await loadPanelConfig(sender);
+  if (!savedConfig) {
+    throw new ServerError("La extensión ya no usa esta dirección. Abre el panel en la que tiene configurada.");
+  }
+  if (!validQualities.includes(message.quality)) {
+    throw new ServerError("Calidad no válida.");
+  }
+  const { settings, error } = validateSettings({ ...message, token: message.token || savedConfig.token });
+  if (error) {
+    throw new ServerError(error);
+  }
+  const hasPermission = await chrome.permissions.contains({ origins: [getPermissionPattern(settings.serverUrl)] });
+  return { settings, hasPermission };
+}
+
+// El token no se devuelve: el panel no lo necesita para cambiarlo.
+async function getPanelSettings(message, sender) {
+  const savedConfig = await loadPanelConfig(sender);
+  if (!savedConfig) {
+    return { isManageable: false };
+  }
+  const { serverUrl, quality } = savedConfig;
+  return { isManageable: true, serverUrl, quality: validQualities.includes(quality) ? quality : "best" };
+}
+
+async function savePanelSettings(message, sender) {
+  const { settings, hasPermission } = await readPanelForm(message, sender);
+  if (!hasPermission) {
+    await chrome.storage.session.set({ pendingSettings: settings });
+    await chrome.runtime.openOptionsPage();
+    return { needsPermission: true };
+  }
+  await saveSettings(settings);
+  return { needsPermission: false, serverUrl: settings.serverUrl };
+}
+
+async function testPanelSettings(message, sender) {
+  const { settings, hasPermission } = await readPanelForm(message, sender);
+  // Sin permiso no se prueba: el token guardado acabaria en un servidor que nadie ha aceptado.
+  if (!hasPermission) {
+    throw new ServerError("Es un servidor nuevo: pulsa Guardar para aceptar el permiso y pruébalo después.");
+  }
+  return testConnection(settings);
+}
+
 const messageHandlers = { downloadVideo, checkStatus };
 // Solo para las paginas de la extension: recibe el token en el mensaje.
 const pageMessageHandlers = { testConnection };
+// Para el puente del panel. Cada uno comprueba que la pagina es la del servidor configurado.
+const panelMessageHandlers = { getPanelSettings, savePanelSettings, testPanelSettings };
+
+function getAvailableHandlers(sender) {
+  if (sender.url?.startsWith(chrome.runtime.getURL(""))) {
+    return pageMessageHandlers;
+  }
+  return sender.url?.startsWith("https://www.youtube.com/") ? messageHandlers : panelMessageHandlers;
+}
 
 chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
-  const isExtensionPage = sender.url?.startsWith(chrome.runtime.getURL(""));
-  const availableHandlers = isExtensionPage ? pageMessageHandlers : messageHandlers;
+  const availableHandlers = getAvailableHandlers(sender);
   if (sender.id !== chrome.runtime.id || !Object.hasOwn(availableHandlers, message?.type)) {
     return false;
   }
 
-  availableHandlers[message.type](message)
+  availableHandlers[message.type](message, sender)
     .then((result) => sendResponse({ ok: true, ...result }))
     .catch((error) => {
       const isExpected = error instanceof ServerError;
@@ -207,8 +273,13 @@ chrome.runtime.onMessage.addListener((message, sender, sendResponse) => {
 });
 
 chrome.action.onClicked.addListener(() => chrome.runtime.openOptionsPage());
-chrome.runtime.onInstalled.addListener(({ reason }) => {
+chrome.runtime.onInstalled.addListener(async ({ reason }) => {
   if (reason === "install") {
     chrome.runtime.openOptionsPage();
+  }
+  // Chrome olvida los scripts registrados al actualizar la extension.
+  const { serverUrl } = await chrome.storage.local.get("serverUrl");
+  if (serverUrl) {
+    await registerPanelBridge(serverUrl);
   }
 });

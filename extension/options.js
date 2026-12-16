@@ -16,33 +16,22 @@ function showResult(text, kind = "") {
 
 // Devuelve los datos del formulario, o null tras explicar que falta.
 function readForm() {
-  const enteredUrl = serverUrlInput.value.trim();
-  const token = tokenInput.value.trim();
-  const parsedUrl = URL.canParse(enteredUrl) ? new URL(enteredUrl) : null;
-
-  if (!parsedUrl || !["http:", "https:"].includes(parsedUrl.protocol)) {
-    showResult("Escribe la URL completa, con http:// o https:// y el puerto.", "error");
+  const { settings, error } = validateSettings({
+    serverUrl: serverUrlInput.value,
+    token: tokenInput.value,
+    quality: qualitySelect.value
+  });
+  if (error) {
+    showResult(error, "error");
     return null;
   }
-  // Una cabecera HTTP no admite otros caracteres: la peticion fallaria sin explicar por que.
-  if (!/^[\x21-\x7e]+$/.test(token)) {
-    showResult("Pega el token que mostró ./docker-setup.", "error");
-    return null;
-  }
-  // Solo el origen: las rutas las pone la extension.
-  return { serverUrl: parsedUrl.origin, token, quality: qualitySelect.value };
-}
-
-// Los permisos no distinguen puertos, asi que se pide el del servidor entero.
-function getPermissionPattern(serverUrl) {
-  const { protocol, hostname } = new URL(serverUrl);
-  return `${protocol}//${hostname}/*`;
+  return settings;
 }
 
 // Chrome solo muestra la peticion de permiso como respuesta directa a un clic: hay que
 // llamarla antes de cualquier otro await.
 async function requestPermission(serverUrl) {
-  const isGranted = await chrome.permissions.request({ origins: [getPermissionPattern(serverUrl)] });
+  const isGranted = await chrome.permissions.request({ origins: getServerPatterns(serverUrl) });
   if (!isGranted) {
     showResult("Sin ese permiso la extensión no puede conectar con el servidor.", "error");
   }
@@ -56,12 +45,8 @@ async function saveOptions(event) {
     return;
   }
 
-  const { serverUrl: previousUrl } = await chrome.storage.local.get("serverUrl");
-  await chrome.storage.local.set(formData);
+  await saveSettings(formData);
   serverUrlInput.value = formData.serverUrl;
-  if (previousUrl && getPermissionPattern(previousUrl) !== getPermissionPattern(formData.serverUrl)) {
-    await chrome.permissions.remove({ origins: [getPermissionPattern(previousUrl)] });
-  }
   showResult("Opciones guardadas.", "success");
 }
 
@@ -100,8 +85,28 @@ async function loadOptions() {
   serverUrlInput.value = serverUrl;
   tokenInput.value = token;
   qualitySelect.value = quality;
+  await loadPendingSettings();
+}
+
+// Cambios del panel que necesitan un permiso: solo se puede pedir aqui, al pulsar Guardar.
+async function loadPendingSettings() {
+  const { pendingSettings } = await chrome.storage.session.get("pendingSettings");
+  if (!pendingSettings) {
+    return;
+  }
+  await chrome.storage.session.remove("pendingSettings");
+  serverUrlInput.value = pendingSettings.serverUrl;
+  tokenInput.value = pendingSettings.token;
+  qualitySelect.value = pendingSettings.quality;
+  showResult("Datos recibidos del panel. Comprueba la URL y pulsa Guardar para aceptar el permiso.");
 }
 
 optionsForm.addEventListener("submit", saveOptions);
 testButton.addEventListener("click", testConnection);
+// Si la pagina ya estaba abierta, Chrome la enfoca sin recargarla.
+chrome.storage.session.onChanged.addListener(({ pendingSettings }) => {
+  if (pendingSettings?.newValue) {
+    loadPendingSettings();
+  }
+});
 loadOptions();

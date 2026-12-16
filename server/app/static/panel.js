@@ -2,6 +2,9 @@
 
 const refreshMs = 5000;
 const testTimeoutMs = 8000;
+const extensionDetectMs = 3000;
+// Mayor que el limite de la propia extension, para que llegue su mensaje de error.
+const extensionRequestMs = 20000;
 const bytesPerMegabyte = 1024 ** 2;
 const bytesPerGigabyte = 1024 ** 3;
 const tokenKey = "apiToken";
@@ -336,6 +339,92 @@ function toggleHttps() {
   });
 }
 
+// --- Extension ---
+
+// La extension pone un puente en esta pagina que responde a estos mensajes. Si no contesta, no
+// esta instalada o todavia no esta conectada a este servidor.
+function callExtension(type, values = {}, timeoutMs = extensionRequestMs) {
+  const requestId = `${Date.now()}-${Math.random()}`;
+  return new Promise((resolve, reject) => {
+    const finish = (settle, value) => {
+      clearTimeout(timeoutId);
+      window.removeEventListener("message", receive);
+      settle(value);
+    };
+    const receive = ({ source, data }) => {
+      if (source !== window || data?.channel !== "ytDownloadExtension" || data.requestId !== requestId) {
+        return;
+      }
+      if (data.response?.ok) {
+        finish(resolve, data.response);
+      } else {
+        finish(reject, new Error(data.response?.error ?? "La extensión no ha podido responder."));
+      }
+    };
+    const timeoutId = setTimeout(() => finish(reject, new Error("La extensión no responde.")), timeoutMs);
+    window.addEventListener("message", receive);
+    window.postMessage({ channel: "ytDownloadPanel", requestId, message: { ...values, type } }, location.origin);
+  });
+}
+
+async function refreshExtension() {
+  const statusElement = getElement("extensionStatus");
+  let settings;
+  try {
+    settings = await callExtension("getPanelSettings", {}, extensionDetectMs);
+  } catch {
+    getElement("extensionForm").hidden = true;
+    statusElement.textContent =
+      `No se detecta la extensión. Pulsa su icono, guarda la URL ${location.origin} con el token y recarga esta ` +
+      "página. Si ya estaba configurada, actualízala.";
+    return;
+  }
+  getElement("extensionForm").hidden = !settings.isManageable;
+  if (!settings.isManageable) {
+    statusElement.textContent =
+      "La extensión usa otra dirección, por ejemplo con otro puerto o sin HTTPS. Abre el panel en esa URL, o " +
+      `pulsa el icono de la extensión y cámbiala por ${location.origin}`;
+    return;
+  }
+  statusElement.textContent = "Conectada. Los cambios solo afectan a este navegador.";
+  getElement("extensionUrlInput").value = settings.serverUrl;
+  getElement("extensionTokenInput").value = "";
+  getElement("extensionQualitySelect").value = settings.quality;
+}
+
+function readExtensionForm() {
+  return {
+    serverUrl: getElement("extensionUrlInput").value,
+    token: getElement("extensionTokenInput").value.trim(),
+    quality: getElement("extensionQualitySelect").value
+  };
+}
+
+function saveExtension(event) {
+  event.preventDefault();
+  runAction(event.submitter, getElement("extensionMessage"), async () => {
+    const { needsPermission, serverUrl } = await callExtension("savePanelSettings", readExtensionForm());
+    if (needsPermission) {
+      return "Falta aceptar el permiso: pulsa Guardar en la página de la extensión que se ha abierto.";
+    }
+    getElement("extensionUrlInput").value = serverUrl;
+    getElement("extensionTokenInput").value = "";
+    return serverUrl === location.origin
+      ? "Opciones guardadas."
+      : `Opciones guardadas. Para volver a cambiarlas, abre el panel en ${serverUrl}`;
+  });
+}
+
+function testExtension() {
+  runAction(getElement("testExtensionButton"), getElement("extensionMessage"), async () => {
+    const { version, ytDlpVersion, freeBytes } = await callExtension("testPanelSettings", readExtensionForm());
+    if (!ytDlpVersion) {
+      throw new Error("El servidor responde, pero yt-dlp no funciona. Ejecuta ./docker-update.sh.");
+    }
+    return `Conexión correcta. Servidor ${version}, yt-dlp ${ytDlpVersion}, ${formatBytes(freeBytes)} libres.`;
+  });
+}
+
 // --- Arranque ---
 
 function showSection(selectedTab) {
@@ -355,6 +444,9 @@ getElement("certificateForm").addEventListener("submit", issueCertificate);
 getElement("downloadButton").addEventListener("click", downloadCertificate);
 getElement("testButton").addEventListener("click", testCertificate);
 getElement("activeButton").addEventListener("click", toggleHttps);
+getElement("extensionForm").addEventListener("submit", saveExtension);
+getElement("testExtensionButton").addEventListener("click", testExtension);
+document.querySelector('[data-section="extensionSection"]').addEventListener("click", refreshExtension);
 for (const tab of document.querySelectorAll(".tab")) {
   tab.addEventListener("click", () => showSection(tab));
 }

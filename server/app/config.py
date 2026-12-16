@@ -10,7 +10,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 # docker-up.sh y docker-update.sh leen esta linea para etiquetar la imagen.
-appVersion = "0.9.0"
+appVersion = "0.10.0"
 
 minTokenLength = 32
 bytesPerMegabyte = 1024 * 1024

@@ -3,6 +3,18 @@
 Los cambios relevantes de cada versión se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/).
 
+## [0.10.0] - 2026-12-16
+
+### Extensión
+
+- La URL, el token y la calidad también se cambian desde el panel del servidor. Necesita el permiso `scripting`.
+- El permiso del servidor incluye HTTP y HTTPS, para cambiar de uno a otro desde el panel.
+- La opción de calidad "La mejor disponible" pasa a llamarse "La más alta disponible".
+
+### Servidor
+
+- Pestaña Extensión en el panel, para configurar la de ese navegador y probar su conexión.
+
 ## [0.9.0] - 2026-12-15
 
 ### Extensión

@@ -32,8 +32,8 @@ Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descar
 - **Integrada en YouTube**: la fila copia el estilo del menú y funciona en búsqueda, recomendados, Shorts y la página del video, en tema claro y oscuro.
 - **Progreso real**: un aviso muestra el porcentaje, el procesado y el motivo si algo falla.
 - **Nada se acumula**: el servidor borra cada video en cuanto lo entrega y limpia los que nadie recoge.
-- **Calidad a elegir**: la mejor disponible, 1080p, 720p, 480p o solo audio.
-- **Panel web**: muestra y borra los videos temporales, cambia sus límites y activa el HTTPS.
+- **Calidad a elegir**: la más alta disponible, 1080p, 720p, 480p o solo audio.
+- **Panel web**: muestra y borra los videos temporales, cambia sus límites, activa el HTTPS y configura la extensión.
 - **yt-dlp al día**: se actualiza solo cada día y vuelve a la versión anterior si la nueva no funciona.
 - **Actualizaciones seguras**: `docker-update.sh` comprueba la versión nueva y, si falla, recupera la anterior.
 
@@ -152,12 +152,14 @@ Abre la URL del servidor en el navegador, por ejemplo `http://192.168.1.50:5090`
 
 1. **Emitir certificado**, con la IP y los nombres por los que entras. Solo vale para esas direcciones.
 2. **Descargar certificado** e instalarlo en cada equipo como entidad de confianza. Reinicia el navegador y pulsa **Comprobar en este equipo**.
-3. **Activar HTTPS** y cambiar la URL de la extensión a `https://`, con el puerto `HTTPS_PORT`.
+3. **Activar HTTPS** y cambiar la URL a `https://`, con el puerto `HTTPS_PORT`, en la pestaña **Extensión**.
 
 El acceso por HTTP sigue abierto para que un problema con el certificado no te deje fuera. El token solo viaja cifrado si usas la URL `https://`.
 
 > [!IMPORTANT]
 > `server/caddy/` contiene la clave privada del certificado: quien la consiga podría suplantar cualquier web ante tus equipos. No la compartas. Si la borras, tendrás que instalar el certificado nuevo en todos. Si no te fías de la red, no lo descargues por HTTP: copia por SSH `server/caddy/caddy/pki/authorities/local/root.crt`.
+
+**Extensión** cambia la URL, el token y la calidad de la extensión de ese navegador, y prueba la conexión. Antes hay que haberla conectado una vez desde sus [opciones](#3-extensión), y abrir el panel con la misma URL que usa. Si eliges otro servidor, se abre la página de la extensión para aceptar el permiso. El token del servidor no cambia: está en `server/.env`.
 
 ### Mantenimiento del servidor
 

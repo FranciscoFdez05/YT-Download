@@ -32,8 +32,8 @@ Extension for Vivaldi, Chrome and other Chromium browsers that adds **Descargar 
 - **Blends into YouTube**: the row copies the menu's style and works in search, recommendations, Shorts and the video page, in light and dark themes.
 - **Real progress**: a notice shows the percentage, the processing stage and the reason if something fails.
 - **Nothing piles up**: the server deletes each video as soon as it is delivered and cleans up the ones nobody collects.
-- **Choice of quality**: best available, 1080p, 720p, 480p or audio only.
-- **Web panel**: shows and deletes the temporary videos, changes their limits and turns on HTTPS.
+- **Choice of quality**: highest available, 1080p, 720p, 480p or audio only.
+- **Web panel**: shows and deletes the temporary videos, changes their limits, turns on HTTPS and configures the extension.
 - **Up-to-date yt-dlp**: it updates itself every day and goes back to the previous version if the new one does not work.
 - **Safe updates**: `docker-update.sh` checks the new version and restores the previous one if it fails.
 
@@ -152,12 +152,14 @@ Open the server URL in the browser, for example `http://192.168.1.50:5090`, and 
 
 1. **Emitir certificado** (issue certificate), with the IP address and names you use to connect. It is only valid for those.
 2. **Descargar certificado** (download certificate) and install it on each computer as a trusted root authority. Restart the browser and click **Comprobar en este equipo** (check on this computer).
-3. **Activar HTTPS** (turn on HTTPS) and change the URL in the extension to `https://`, with the `HTTPS_PORT` port.
+3. **Activar HTTPS** (turn on HTTPS) and change the URL to `https://`, with the `HTTPS_PORT` port, in the **Extensión** tab.
 
 HTTP access stays open so that a certificate problem does not lock you out. The token is only encrypted if you use the `https://` URL.
 
 > [!IMPORTANT]
 > `server/caddy/` contains the certificate's private key: anyone who gets it could impersonate any website to your computers. Do not share it. If you delete it, you will have to install the new certificate on all of them. If you do not trust the network, do not download it over HTTP: copy `server/caddy/caddy/pki/authorities/local/root.crt` over SSH.
+
+**Extensión** (extension) changes the URL, token and quality of the extension in that browser, and tests the connection. The extension must have been connected once from its [options](#3-extension), and the panel opened with the same URL it uses. If you choose another server, the extension page opens so you can accept the permission. The server's own token does not change: it is in `server/.env`.
 
 ### Server maintenance
 

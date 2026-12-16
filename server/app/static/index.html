@@ -27,6 +27,7 @@
       <nav aria-label="Secciones">
         <button type="button" class="tab" data-section="storageSection" aria-pressed="true">Contenido temporal</button>
         <button type="button" class="tab" data-section="httpsSection" aria-pressed="false">HTTPS</button>
+        <button type="button" class="tab" data-section="extensionSection" aria-pressed="false">Extensión</button>
       </nav>
 
       <section id="storageSection">
@@ -86,10 +87,36 @@
           <p class="hint">Reinicia el navegador después. Instálalo solo en tus equipos y descárgalo desde una red de confianza.</p>
 
           <h2>3. Activar</h2>
-          <p class="hint">El acceso por HTTP sigue funcionando. Al terminar, cambia la URL en las opciones de la extensión.</p>
+          <p class="hint">El acceso por HTTP sigue funcionando. Al terminar, cambia la URL en la pestaña Extensión.</p>
           <div class="buttons"><button id="activeButton" type="button"></button></div>
           <p id="httpsMessage" class="message" role="status"></p>
         </div>
+      </section>
+
+      <section id="extensionSection" hidden>
+        <h2>Extensión de este navegador</h2>
+        <p id="extensionStatus">Buscando la extensión...</p>
+
+        <form id="extensionForm" novalidate hidden>
+          <label for="extensionUrlInput">URL del servidor</label>
+          <input id="extensionUrlInput" type="url" autocomplete="off" spellcheck="false">
+          <label for="extensionTokenInput">Token</label>
+          <input id="extensionTokenInput" type="password" autocomplete="off" spellcheck="false" placeholder="Sin cambios">
+          <p class="hint">Déjalo vacío para conservar el que tiene. No cambia el del servidor, que está en su .env.</p>
+          <label for="extensionQualitySelect">Calidad por defecto</label>
+          <select id="extensionQualitySelect">
+            <option value="best">La más alta disponible</option>
+            <option value="1080">1080p</option>
+            <option value="720">720p</option>
+            <option value="480">480p</option>
+            <option value="audio">Solo audio</option>
+          </select>
+          <div class="buttons">
+            <button type="submit">Guardar</button>
+            <button id="testExtensionButton" type="button" class="secondary">Probar conexión</button>
+          </div>
+          <p id="extensionMessage" class="message" role="status"></p>
+        </form>
       </section>
     </div>
   </main>
