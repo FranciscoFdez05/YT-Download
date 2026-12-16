@@ -192,3 +192,7 @@ if [ "$isNewToken" -eq 1 ]; then
 fi
 echo
 echo "Para actualizar mas adelante: ./docker-update.sh"
+if command -v systemctl >/dev/null 2>&1 && ! systemctl is-enabled --quiet "$updaterUnit.timer" 2>/dev/null; then
+    echo "Para hacerlo desde el panel web, instala una vez el vigilante:"
+    echo "    sudo sh ./tools/actualizador/instalar.sh"
+fi

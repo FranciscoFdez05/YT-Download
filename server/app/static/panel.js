@@ -1,4 +1,4 @@
-// Panel del servidor: archivos temporales y HTTPS.
+// Panel del servidor: archivos temporales, HTTPS, extension y actualizaciones.
 
 const refreshMs = 5000;
 const testTimeoutMs = 8000;
@@ -9,11 +9,21 @@ const bytesPerMegabyte = 1024 ** 2;
 const bytesPerGigabyte = 1024 ** 3;
 const tokenKey = "apiToken";
 const qualityNames = { best: "Mejor calidad", audio: "Solo audio" };
+// Pasos que anuncia docker-update.sh, en orden.
+const updatePhases = {
+  checking: "Comprobar el servidor",
+  downloading: "Descargar el código",
+  building: "Construir la imagen",
+  starting: "Arrancar la versión nueva",
+  waiting: "Comprobar que funciona"
+};
 
 const getElement = (id) => document.getElementById(id);
 
 // Estado del HTTPS de la ultima respuesta.
 let httpsInfo = null;
+// Estado de la actualizacion de la ultima respuesta.
+let updateInfo = null;
 
 function showMessage(element, text, kind = "") {
   element.textContent = text;
@@ -425,6 +435,134 @@ function testExtension() {
   });
 }
 
+// --- Actualizacion ---
+
+const isUpdating = () => Boolean(updateInfo?.isActive);
+
+function describeUpdate() {
+  switch (updateInfo.status) {
+    case "pending":
+      return ["Petición enviada. El vigilante la recogerá en menos de un minuto."];
+    case "running":
+      return updateInfo.phase === "rollingBack"
+        ? ["La versión nueva no funciona. Volviendo a la anterior...", "error"]
+        : ["Actualizando. El servidor dejará de responder un momento."];
+    case "succeeded":
+      return [`Última actualización correcta: ${formatUpdateDate()}.`, "success"];
+    case "failed":
+      return [`La última actualización falló: ${formatUpdateDate()}. Mira el registro.`, "error"];
+    case "expired":
+      return ["Nadie recogió la última petición. Revisa el vigilante.", "error"];
+    case "interrupted":
+      return ["La última actualización no terminó. Revisa el servidor.", "error"];
+    default:
+      return [""];
+  }
+}
+
+function formatUpdateDate() {
+  return new Date(updateInfo.finishedAt * 1000).toLocaleString("es");
+}
+
+function renderUpdateSteps() {
+  const phases = Object.keys(updatePhases);
+  const currentIndex = phases.indexOf(updateInfo.phase);
+  const stepList = getElement("updateSteps");
+  stepList.hidden = currentIndex < 0;
+  stepList.replaceChildren(
+    ...phases.map((phase, index) => {
+      const item = document.createElement("li");
+      item.textContent = index < currentIndex ? `${updatePhases[phase]}: hecho` : updatePhases[phase];
+      if (index === currentIndex) {
+        item.setAttribute("aria-current", "step");
+      }
+      return item;
+    })
+  );
+}
+
+function renderUpdate() {
+  const { isActive, isWatcherAlive, output } = updateInfo;
+  showMessage(getElement("updateMessage"), ...describeUpdate());
+  renderUpdateSteps();
+  // Mientras actualiza, el vigilante no da señales, y es normal.
+  getElement("watcherText").hidden = isActive || isWatcherAlive;
+  getElement("updateButton").disabled = isActive || !isWatcherAlive;
+  getElement("updateDetails").hidden = !output;
+  getElement("updateOutput").textContent = output;
+}
+
+async function refreshUpdate() {
+  const wasUpdating = isUpdating();
+  updateInfo = await (await callServer("/api/update")).json();
+  renderUpdate();
+  if (wasUpdating && !isUpdating()) {
+    await refreshVersion();
+    if (updateInfo.status === "succeeded") {
+      showMessage(getElement("updateMessage"), "Actualización correcta. Recarga la página para usar el panel nuevo.", "success");
+    }
+  }
+}
+
+async function refreshVersion(isForced = false) {
+  const [version, server] = await Promise.all([
+    callServer(`/api/update/version?isForced=${isForced}`).then((response) => response.json()),
+    callServer("/api/status").then((response) => response.json())
+  ]);
+  const published = version.publishedVersion ? ` Publicada: ${version.publishedVersion}.` : "";
+  getElement("versionText").textContent =
+    `Instalada: ${version.installedVersion}, con yt-dlp ${server.ytDlpVersion ?? "sin responder"}.${published}`;
+  getElement("notesBlock").hidden = !version.notes;
+  getElement("notesText").textContent = version.notes;
+  if (version.error) {
+    showMessage(getElement("versionMessage"), version.error, "error");
+  } else {
+    showMessage(
+      getElement("versionMessage"),
+      version.hasUpdate ? "Hay una versión nueva." : "El servidor está al día. Actualizar solo renovaría yt-dlp."
+    );
+  }
+}
+
+// Cada parte muestra su fallo: sin GitHub tambien se puede actualizar.
+function openUpdateSection() {
+  refreshUpdate().catch((error) => showMessage(getElement("updateMessage"), error.message, "error"));
+  refreshVersion().catch((error) => showMessage(getElement("versionMessage"), error.message, "error"));
+}
+
+async function checkVersion() {
+  const button = getElement("checkVersionButton");
+  button.disabled = true;
+  showMessage(getElement("versionMessage"), "Un momento...");
+  try {
+    await refreshVersion(true);
+  } catch (error) {
+    showMessage(getElement("versionMessage"), error.message, "error");
+  } finally {
+    button.disabled = false;
+  }
+}
+
+async function startUpdate() {
+  const button = getElement("updateButton");
+  button.disabled = true;
+  try {
+    const { jobs } = await (await callServer("/api/jobs")).json();
+    // Al arrancar, el servidor borra todos los videos, tambien los que ya estan listos.
+    const lostCount = jobs.filter((job) => job.status !== "error").length;
+    const warning = lostCount > 0 ? ` Se perderán los videos que hay en el servidor: ${lostCount}.` : "";
+    if (!confirm(`¿Actualizar el servidor? Se reiniciará.${warning}`)) {
+      button.disabled = false;
+      return;
+    }
+    updateInfo = await (await callServer("/api/update", "POST")).json();
+    renderUpdate();
+  } catch (error) {
+    button.disabled = false;
+    showMessage(getElement("updateMessage"), error.message, "error");
+  }
+}
+
 // --- Arranque ---
 
 function showSection(selectedTab) {
@@ -447,14 +585,23 @@ getElement("activeButton").addEventListener("click", toggleHttps);
 getElement("extensionForm").addEventListener("submit", saveExtension);
 getElement("testExtensionButton").addEventListener("click", testExtension);
 document.querySelector('[data-section="extensionSection"]').addEventListener("click", refreshExtension);
+getElement("checkVersionButton").addEventListener("click", checkVersion);
+getElement("updateButton").addEventListener("click", startUpdate);
+document.querySelector('[data-section="updateSection"]').addEventListener("click", openUpdateSection);
 for (const tab of document.querySelectorAll(".tab")) {
   tab.addEventListener("click", () => showSection(tab));
 }
 
 setInterval(() => {
-  if (!document.hidden && !getElement("panel").hidden) {
-    refreshJobs().catch((error) => showMessage(getElement("jobsMessage"), error.message, "error"));
+  if (document.hidden || getElement("panel").hidden) {
+    return;
   }
+  if (isUpdating()) {
+    // Durante el reinicio el servidor no responde. Se sigue preguntando hasta que vuelva.
+    refreshUpdate().catch(() => {});
+    return;
+  }
+  refreshJobs().catch((error) => showMessage(getElement("jobsMessage"), error.message, "error"));
 }, refreshMs);
 
 if (sessionStorage.getItem(tokenKey)) {

@@ -33,7 +33,7 @@ Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descar
 - **Progreso real**: un aviso muestra el porcentaje, el procesado y el motivo si algo falla.
 - **Nada se acumula**: el servidor borra cada video en cuanto lo entrega y limpia los que nadie recoge.
 - **Calidad a elegir**: la más alta disponible, 1080p, 720p, 480p o solo audio.
-- **Panel web**: muestra y borra los videos temporales, cambia sus límites, activa el HTTPS y configura la extensión.
+- **Panel web**: muestra y borra los videos temporales, cambia sus límites, activa el HTTPS, configura la extensión y actualiza el servidor.
 - **yt-dlp al día**: se actualiza solo cada día y vuelve a la versión anterior si la nueva no funciona.
 - **Actualizaciones seguras**: `docker-update.sh` comprueba la versión nueva y, si falla, recupera la anterior.
 
@@ -161,6 +161,14 @@ El acceso por HTTP sigue abierto para que un problema con el certificado no te d
 
 **Extensión** cambia la URL, el token y la calidad de la extensión de ese navegador, y prueba la conexión. Antes hay que haberla conectado una vez desde sus [opciones](#3-extensión), y abrir el panel con la misma URL que usa. Si eliges otro servidor, se abre la página de la extensión para aceptar el permiso. El token del servidor no cambia: está en `server/.env`.
 
+**Actualización** compara la versión instalada con la publicada en GitHub, muestra las novedades y actualiza el servidor y yt-dlp sin entrar por SSH. Al reiniciarse se pierden los videos que haya en el servidor. El contenedor no puede actualizarse a sí mismo, así que hay que instalar una vez el vigilante, desde `server/`:
+
+```bash
+sudo sh ./tools/actualizador/instalar.sh
+```
+
+Es un temporizador de systemd que cada 30 segundos mira si has pulsado el botón y ejecuta `docker-update.sh` con tu usuario. Si vienes de una versión anterior a la 1.0.0, ejecuta antes `./docker-update.sh`. Si mueves la carpeta del proyecto, vuelve a instalarlo.
+
 ### Mantenimiento del servidor
 
 Todo se ejecuta desde `server/`:
@@ -170,6 +178,7 @@ Todo se ejecuta desde `server/`:
 | `./docker-update.sh` | Actualizar el servidor y yt-dlp |
 | `./docker-update.sh --sin-pull` | Reconstruir solo con el último yt-dlp |
 | `docker compose exec worker python -m app.ytdlpUpdater` | Actualizar yt-dlp al momento, sin reconstruir |
+| `journalctl -u yt-download-updater` | Ver el registro de las actualizaciones pedidas en el panel |
 | `./docker-up.sh` | Arrancar, cambiar el puerto o aplicar cambios del `.env`. Es lo mismo que `./docker-setup` |
 | `docker compose logs -f` | Ver los logs |
 | `docker compose down` | Parar el servidor |
@@ -216,6 +225,7 @@ Para no desgastar la tarjeta SD, cambia `DOWNLOAD_DIR` por una carpeta de:
 
 - `BIND_ADDRESS` lo limita a una sola interfaz de red. Evita `0.0.0.0`, que escucha en todas.
 - Toda la API exige el token, salvo `/api/health`, que no da información. La página del panel es pública, pero no contiene datos. Diez tokens incorrectos en un minuto bloquean la IP.
+- Quien tenga el token puede actualizar y reiniciar el servidor desde el panel, pero no elegir qué se instala: siempre es la rama del repositorio. No se monta el socket de Docker.
 - El archivo se pide con un enlace firmado, de un solo uso y que caduca en 2 minutos.
 - Solo se aceptan videos de youtube.com y youtu.be. A yt-dlp le llega una URL reconstruida a partir del ID, nunca el texto recibido.
 - Los contenedores corren con tu usuario, sin privilegios y en solo lectura, salvo las carpetas montadas.
@@ -234,7 +244,7 @@ El panel cambia el HTTPS por la API de administración de Caddy, que solo es acc
 
 La API es un único proceso porque el estado de las descargas vive en memoria, para no escribir en la tarjeta SD.
 
-El despliegue sigue el de [PorfolioManager](https://github.com/FranciscoFdez05/PorfolioManager), sin dos de sus servicios: el actualizador del sistema (`tools/actualizador`), que atiende un botón que este panel web no tiene, y el vigilante de Telegram, porque la propia extensión avisa si el servidor no responde.
+El despliegue sigue el de [PorfolioManager](https://github.com/FranciscoFdez05/PorfolioManager), incluido el vigilante de actualizaciones (`tools/actualizador`). No tiene el de Telegram, porque la propia extensión avisa si el servidor no responde.
 
 ### Limitaciones conocidas
 

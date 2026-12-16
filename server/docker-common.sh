@@ -4,6 +4,13 @@
 
 # Nombre del servicio de la API en docker-compose.yml.
 webService="web"
+# Nombre del temporizador de systemd del vigilante de actualizaciones.
+# shellcheck disable=SC2034  # Lo usa tools/actualizador/instalar.sh.
+updaterUnit="yt-download-updater"
+# Cerrojo de las actualizaciones. Fuera de data/, que el contenedor puede cambiar.
+updateLock=".update.lock"
+# Mas de lo que puede durar una: a partir de aqui, su numero de proceso ya sera de otro.
+updateLockMinutes=120
 # Segundos que se le dan a la API para responder tras arrancar.
 healthTimeout=120
 
@@ -118,11 +125,61 @@ createFolders() {
             exit 1
         fi
     done
-    mkdir -p certs caddy
+    mkdir -p certs caddy "$(getUpdateDir)"
     chmod 700 certs caddy
     # Aqui y no en cada script: al actualizar desde una version sin HTTPS_PORT, quien se ejecuta
     # es el docker-update.sh antiguo, que solo toma las funciones nuevas de este archivo.
     chooseHttpsPort
+}
+
+# Carpeta por la que se comunican el panel y el vigilante de actualizaciones.
+getUpdateDir() {
+    dataFolder=$(getEnvValue DATA_DIR)
+    echo "${dataFolder:-./data}/update"
+}
+
+# Guarda la entrada estandar en un archivo de esa carpeta. Se renombra para que la API no lo
+# lea a medias, y con -T y un nombre imprevisible para no seguir enlaces puestos ahi.
+writeUpdateFile() {
+    temporaryFile=$(mktemp "$1.XXXXXX") || return 1
+    if ! { cat > "$temporaryFile" && mv -fT "$temporaryFile" "$1"; }; then
+        rm -f "$temporaryFile"
+        return 1
+    fi
+}
+
+# Anuncia al panel el paso en curso. Solo si la actualizacion la ha lanzado el vigilante, y sin
+# detenerla si falla.
+setUpdatePhase() {
+    [ -n "${updatePhaseFile:-}" ] || return 0
+    printf '{"phase": "%s"}\n' "$1" | writeUpdateFile "$updatePhaseFile" 2>/dev/null || true
+}
+
+# Dice si quien dejo el cerrojo ya no existe, por ejemplo tras un corte de luz.
+isUpdateLockStale() {
+    if [ ! -f "$updateLock/pid" ]; then
+        # Otro proceso puede estar a punto de escribirlo.
+        [ -n "$(find "$updateLock" -maxdepth 0 -mmin +1 2>/dev/null)" ]
+        return
+    fi
+    kill -0 "$(cat "$updateLock/pid")" 2>/dev/null || return 0
+    [ -n "$(find "$updateLock/pid" -mmin "+$updateLockMinutes" 2>/dev/null)" ]
+}
+
+# Impide dos actualizaciones a la vez. mkdir es atomico: solo uno de los dos crea la carpeta.
+takeUpdateLock() {
+    if ! mkdir "$updateLock" 2>/dev/null; then
+        isUpdateLockStale || return 1
+        # Se aparta con mv, tambien atomico, para no borrar el que acabe de crear otro proceso.
+        mv -T "$updateLock" "$updateLock.$$" 2>/dev/null || return 1
+        rm -rf "$updateLock.$$"
+        mkdir "$updateLock" 2>/dev/null || return 1
+    fi
+    echo "$$" > "$updateLock/pid"
+}
+
+releaseUpdateLock() {
+    rm -rf "$updateLock"
 }
 
 # Pide o renueva el certificado de Tailscale, que caduca a los 90 dias. Tailscale solo lo

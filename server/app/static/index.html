@@ -28,6 +28,7 @@
         <button type="button" class="tab" data-section="storageSection" aria-pressed="true">Contenido temporal</button>
         <button type="button" class="tab" data-section="httpsSection" aria-pressed="false">HTTPS</button>
         <button type="button" class="tab" data-section="extensionSection" aria-pressed="false">Extensión</button>
+        <button type="button" class="tab" data-section="updateSection" aria-pressed="false">Actualización</button>
       </nav>
 
       <section id="storageSection">
@@ -117,6 +118,31 @@
           </div>
           <p id="extensionMessage" class="message" role="status"></p>
         </form>
+      </section>
+
+      <section id="updateSection" hidden>
+        <h2>Versión</h2>
+        <p id="versionText">Comprobando...</p>
+        <div class="buttons">
+          <button id="checkVersionButton" type="button" class="secondary">Comprobar</button>
+        </div>
+        <p id="versionMessage" class="message" role="status"></p>
+
+        <div id="notesBlock" hidden>
+          <h2>Novedades</h2>
+          <pre id="notesText"></pre>
+        </div>
+
+        <h2>Actualizar</h2>
+        <p class="hint">Instala la última versión del servidor y de yt-dlp. Tarda unos minutos y, si algo falla, vuelve sola a la anterior.</p>
+        <p id="watcherText" hidden>El vigilante no responde. Sin él, el servidor no puede actualizarse desde aquí. Para instalarlo, ejecuta en la carpeta <code>server</code>: <code>sudo sh ./tools/actualizador/instalar.sh</code></p>
+        <div class="buttons"><button id="updateButton" type="button" disabled>Actualizar</button></div>
+        <ol id="updateSteps" hidden></ol>
+        <p id="updateMessage" class="message" role="status"></p>
+        <details id="updateDetails" hidden>
+          <summary>Ver el registro</summary>
+          <pre id="updateOutput"></pre>
+        </details>
       </section>
     </div>
   </main>

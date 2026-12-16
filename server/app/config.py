@@ -10,7 +10,11 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 # docker-up.sh y docker-update.sh leen esta linea para etiquetar la imagen.
-appVersion = "0.10.0"
+appVersion = "1.0.0"
+
+# De donde salen las versiones nuevas. Es la rama que descarga docker-update.sh.
+updateRepository = "FranciscoFdez05/YT-Download"
+updateBranch = "main"
 
 minTokenLength = 32
 bytesPerMegabyte = 1024 * 1024

@@ -36,7 +36,7 @@ jobs:
         run: |
           shellcheck install.sh
           cd server
-          shellcheck -x docker-setup docker-up.sh docker-update.sh docker-common.sh entrypoint.sh
+          shellcheck -x docker-setup docker-up.sh docker-update.sh docker-common.sh entrypoint.sh tools/actualizador/*.sh
 
   # Levanta el servidor con los mismos scripts que se usan en la Raspberry, tambien en arm64.
   docker:
@@ -102,6 +102,14 @@ jobs:
           docker compose restart caddy
           curl -fsS --retry 20 --retry-delay 2 --retry-all-errors --cacert /tmp/ca.crt \
             "https://127.0.0.1:$httpsPort/api/health"
+
+      # Sin lanzarla: en el CI no hay rama que descargar. Comprueba que los dos lados se ven.
+      - name: Peticion de actualizacion desde el panel
+        run: |
+          apiToken=$(sed -n 's/^API_TOKEN=//p' .env)
+          sh tools/actualizador/vigilante.sh
+          curl -fsS -X POST -H "Authorization: Bearer $apiToken" http://127.0.0.1:5090/api/update | grep '"pending"'
+          rm data/update/request.json
 
       - name: HTTPS con certificado de Tailscale simulado
         run: |

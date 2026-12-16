@@ -1,4 +1,4 @@
-"""Panel web: gestion de los archivos temporales y del HTTPS.
+"""Panel web: gestion de los archivos temporales, del HTTPS y de las actualizaciones.
 
 La pagina es publica y no contiene datos. Todo lo que muestra lo pide con el token en la
 cabecera, sin cookies, asi que otra web no puede dar ordenes en nombre de quien lo tiene
@@ -20,7 +20,9 @@ from .cleanup import getFolderBytes
 from .config import ConfigError, Settings, bytesPerGigabyte
 from .httpsManager import HttpsManager, HttpsRequestError, normalizeName
 from .jobs import JobManager
+from .remoteVersion import RemoteVersionChecker
 from .runtimeSettings import StorageLimitsStore
+from .updateManager import UpdateManager, UpdateRequestError
 
 staticDir = Path(__file__).resolve().parent / "static"
 # Lista cerrada: la ruta pedida nunca se convierte en una ruta del disco.
@@ -91,6 +93,8 @@ def createPanelRouter(
     manager: JobManager,
     limitsStore: StorageLimitsStore,
     httpsManager: HttpsManager,
+    updateManager: UpdateManager,
+    versionChecker: RemoteVersionChecker,
 ) -> APIRouter:
     """Crea las rutas del panel.
 
@@ -100,6 +104,8 @@ def createPanelRouter(
         manager: Cola de descargas.
         limitsStore: Limites que se cambian desde el panel.
         httpsManager: Gestor del HTTPS.
+        updateManager: Pide las actualizaciones al vigilante del servidor.
+        versionChecker: Consulta la version publicada.
 
     Returns:
         Rutas listas para añadir a la aplicacion.
@@ -215,5 +221,24 @@ def createPanelRouter(
             media_type="application/x-x509-ca-cert",
             headers={"Content-Disposition": 'attachment; filename="YT-Download-CA.crt"', "Cache-Control": "no-store"},
         )
+
+    @router.get("/api/update", dependencies=needsToken)
+    def getUpdate() -> dict[str, Any]:
+        """Devuelve como va la actualizacion. No consulta a GitHub."""
+        return updateManager.describe()
+
+    @router.get("/api/update/version", dependencies=needsToken)
+    def getPublishedVersion(isForced: bool = False) -> dict[str, Any]:
+        """Compara la version instalada con la publicada."""
+        return versionChecker.check(isForced)
+
+    @router.post("/api/update", status_code=202, dependencies=needsToken)
+    def postUpdate() -> dict[str, Any]:
+        """Pide la actualizacion. Siempre es la de la rama del servidor: no admite parametros."""
+        try:
+            updateManager.request()
+        except UpdateRequestError as error:
+            raise HTTPException(409, str(error)) from error
+        return updateManager.describe()
 
     return router

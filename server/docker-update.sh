@@ -43,6 +43,16 @@ esac
 showStep "Comprobando el estado local"
 requireNormalUser
 requireWritableFolder
+# El vigilante ya lo tiene cuando lanza este script.
+if [ -z "${updatePhaseFile:-}" ]; then
+    if ! takeUpdateLock; then
+        showError "ya hay otra actualizacion en marcha." "Espera a que termine y repitelo."
+        exit 1
+    fi
+    trap releaseUpdateLock EXIT
+    trap 'exit 130' INT TERM HUP
+fi
+setUpdatePhase checking
 requireDocker
 if [ -z "$(getEnvValue API_TOKEN)" ]; then
     showError "esto es una instalacion nueva." "Usa ./docker-setup"
@@ -74,6 +84,7 @@ fi
 
 if [ "$shouldPull" -eq 1 ]; then
     showStep "Descargando la version nueva"
+    setUpdatePhase downloading
     git pull --ff-only
     # Las funciones compartidas tambien pueden haber cambiado.
     . ./docker-common.sh
@@ -105,6 +116,7 @@ renewCertificate
 # --- 4. Construir y levantar --------------------------------------------------
 
 showStep "Construyendo la imagen $newVersion con el ultimo yt-dlp"
+setUpdatePhase building
 # Un valor distinto cada vez invalida la cache de la capa de yt-dlp en el Dockerfile.
 YTDLP_REFRESH=$(date +%s)
 export YTDLP_REFRESH
@@ -112,6 +124,7 @@ export YTDLP_REFRESH
 docker compose build
 
 showStep "Levantando"
+setUpdatePhase starting
 # "up" da error si la API no esta sana a tiempo, porque el worker depende de ella. No puede
 # cortar el script: quien decide es la espera de abajo, y si no responde hay que volver atras.
 upFailed=0
@@ -120,6 +133,7 @@ docker compose up -d || upFailed=1
 # --- 5. Comprobar que arranca de verdad ---------------------------------------
 
 showStep "Esperando a que responda (hasta ${healthTimeout}s)"
+setUpdatePhase waiting
 ytDlpVersion=""
 if waitForHealth && ytDlpVersion=$(getYtDlpVersion) && [ -n "$ytDlpVersion" ]; then
     if [ "$upFailed" -eq 1 ]; then
@@ -147,6 +161,7 @@ if [ -z "$previousImage" ]; then
 fi
 
 showStep "Levantando de nuevo la imagen anterior ($previousVersion)"
+setUpdatePhase rollingBack
 # La etiqueta de la version pasa a la imagen anterior: asi un "docker compose up" a mano
 # tampoco levanta la que ha fallado.
 docker tag "$rollbackTag" "yt-download:$newVersion"

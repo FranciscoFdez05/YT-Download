@@ -39,7 +39,9 @@ from .jobs import (
     StorageFullError,
 )
 from .panelRoutes import createPanelRouter
+from .remoteVersion import RemoteVersionChecker
 from .runtimeSettings import StorageLimitsStore
+from .updateManager import UpdateManager
 from .urlValidator import InvalidUrlError, parseVideoUrl
 from .ytdlpUpdater import UpdateError, getActiveOverride, readVersion
 
@@ -240,6 +242,7 @@ def createApp(
     settings: Settings | None = None,
     downloader: DownloaderProtocol | None = None,
     proxy: ProxyProtocol | None = None,
+    versionChecker: RemoteVersionChecker | None = None,
 ) -> FastAPI:
     """Crea la aplicacion.
 
@@ -247,6 +250,7 @@ def createApp(
         settings: Configuracion. Por defecto, la de las variables de entorno.
         downloader: Quien descarga los videos. Sustituible en los tests.
         proxy: Proxy que termina el HTTPS. Por defecto, el Caddy de la configuracion.
+        versionChecker: Consulta la version publicada. Por defecto, en GitHub.
 
     Returns:
         Aplicacion lista para uvicorn.
@@ -287,7 +291,10 @@ def createApp(
         allow_headers=["Authorization", "Content-Type"],
     )
     registerErrorHandlers(app)
-    app.include_router(createPanelRouter(appSettings, guard.checkToken, manager, limitsStore, httpsManager))
+    app.include_router(createPanelRouter(
+        appSettings, guard.checkToken, manager, limitsStore, httpsManager,
+        UpdateManager(appSettings.dataDir), versionChecker or RemoteVersionChecker(),
+    ))
 
     @app.get("/api/health")
     def getHealth() -> dict[str, bool]:

@@ -7,6 +7,7 @@ from fastapi.testclient import TestClient
 
 from app.config import Settings
 from app.main import createApp
+from app.remoteVersion import RemoteVersionChecker
 from conftest import testToken
 from test_api import InstantDownloader, createReadyJob
 from test_httpsManager import FakeProxy
@@ -15,13 +16,18 @@ authHeaders = {"Authorization": f"Bearer {testToken}"}
 validLimits = {"maxTmpGb": 3, "minFreeGb": 0, "fileTtlMinutes": 45}
 
 
+def fetchNothing(path: str) -> str:
+    """Sustituye a GitHub sin conexion."""
+    raise OSError("sin red")
+
+
 @pytest.fixture
 def openClient(createSettings: Callable[..., Settings]) -> Iterator[Callable[..., TestClient]]:
     """Abre clientes que comparten las carpetas, como tras un reinicio."""
     clients: list[TestClient] = []
 
     def openOne(**changes: object) -> TestClient:
-        application = createApp(createSettings(**changes), InstantDownloader(), FakeProxy())
+        application = createApp(createSettings(**changes), InstantDownloader(), FakeProxy(), RemoteVersionChecker(fetchNothing))
         client = TestClient(application, base_url="http://192.168.1.50:5090")
         client.__enter__()
         clients.append(client)
@@ -63,7 +69,7 @@ def testOnlyKnownFilesAreServed(client: TestClient, path: str) -> None:
 @pytest.mark.parametrize(("method", "path"), [
     ("GET", "/api/jobs"), ("DELETE", "/api/jobs"), ("DELETE", "/api/jobs/x"), ("PUT", "/api/limits"),
     ("DELETE", "/api/limits"), ("GET", "/api/https"), ("PUT", "/api/https"), ("POST", "/api/https/certificate"),
-    ("GET", "/api/https/ca.crt"),
+    ("GET", "/api/https/ca.crt"), ("GET", "/api/update"), ("POST", "/api/update"), ("GET", "/api/update/version"),
 ])
 def testDataNeedsTheToken(client: TestClient, method: str, path: str) -> None:
     assert client.request(method, path).status_code == 401
@@ -140,3 +146,21 @@ def testInvalidCertificateNamesAreExplained(client: TestClient) -> None:
     response = client.post("/api/https/certificate", json={"names": ["a b"]}, headers=authHeaders)
     assert response.status_code == 409
     assert "a b" in response.json()["error"]
+
+
+def testUpdateNeedsTheWatcherAndIsAskedOnce(client: TestClient, createSettings: Callable[..., Settings]) -> None:
+    assert client.get("/api/update", headers=authHeaders).json()["status"] == "idle"
+    assert client.post("/api/update", headers=authHeaders).status_code == 409
+    updateDir = createSettings().dataDir / "update"
+    updateDir.mkdir()
+    (updateDir / "heartbeat").touch()
+    response = client.post("/api/update", headers=authHeaders)
+    assert (response.status_code, response.json()["status"]) == (202, "pending")
+    assert client.post("/api/update", headers=authHeaders).status_code == 409
+
+
+def testVersionFailureIsExplained(client: TestClient) -> None:
+    response = client.get("/api/update/version?isForced=true", headers=authHeaders)
+    assert response.status_code == 200
+    assert response.json()["hasUpdate"] is None
+    assert "GitHub" in response.json()["error"]

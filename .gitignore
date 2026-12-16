@@ -18,3 +18,4 @@ venv/
 /server/downloads/
 /server/certs/
 /server/caddy/
+/server/.update.lock*/
