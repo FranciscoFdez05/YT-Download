@@ -15,13 +15,31 @@
     </header>
 
     <form id="optionsForm" novalidate>
-      <label for="serverUrl">URL del servidor</label>
-      <input id="serverUrl" type="url" placeholder="https://raspberry.mi-red.ts.net:5090" autocomplete="off" spellcheck="false">
-      <p class="hint">La que muestra ./docker-setup al terminar. El navegador pedirá permiso para acceder a ella.</p>
+      <fieldset>
+        <legend>¿Dónde se descargan los videos?</legend>
+        <label class="choice"><input type="radio" name="mode" value="app"> En este PC, con la app para Windows</label>
+        <label class="choice"><input type="radio" name="mode" value="server"> En mi propio servidor</label>
+      </fieldset>
 
-      <label for="token">Token</label>
-      <input id="token" type="password" autocomplete="off" spellcheck="false">
-      <p class="hint">Se guarda solo en este navegador.</p>
+      <div id="appSection" hidden>
+        <ol id="appSteps">
+          <li><a id="appLink" href="https://github.com/FranciscoFdez05/YT-Download/releases/latest">Descarga el instalador</a>, de unos 2 MB, o elige la versión portable en la <a href="https://github.com/FranciscoFdez05/YT-Download/releases/latest" target="_blank">lista de descargas</a>.</li>
+          <li>Instala y abre la app. Se queda en segundo plano, con un icono junto al reloj, y descarga sola lo que necesita (unos 55 MB). Si Windows avisa de que no la conoce, pulsa Más información y Ejecutar de todas formas.</li>
+          <li>Pulsa <strong>Conectar con la app</strong> y acepta el permiso.</li>
+        </ol>
+        <p id="platformHint" class="hint" hidden>La app solo funciona en Windows. En este equipo, usa tu propio servidor.</p>
+        <label id="autostartRow" class="choice" hidden><input id="autostart" type="checkbox"> Iniciar la app con Windows</label>
+      </div>
+
+      <div id="serverSection" hidden>
+        <label for="serverUrl">URL del servidor</label>
+        <input id="serverUrl" type="url" placeholder="https://raspberry.mi-red.ts.net:5090" autocomplete="off" spellcheck="false">
+        <p class="hint">La que muestra ./docker-setup al terminar. El navegador pedirá permiso para acceder a ella.</p>
+
+        <label for="token">Token</label>
+        <input id="token" type="password" autocomplete="off" spellcheck="false">
+        <p class="hint">Se guarda solo en este navegador.</p>
+      </div>
 
       <label for="quality">Calidad por defecto</label>
       <select id="quality">
@@ -33,7 +51,7 @@
       </select>
 
       <div class="buttons">
-        <button type="submit">Guardar</button>
+        <button id="saveButton" type="submit">Guardar</button>
         <button id="testButton" type="button" class="secondary">Probar conexión</button>
       </div>
       <p id="resultMessage" role="status"></p>

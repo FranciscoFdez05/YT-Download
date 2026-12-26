@@ -1,4 +1,4 @@
-// Service worker: unico punto que habla con el servidor. El content script no puede hacerlo,
+// Service worker: unico punto que habla con el servidor o con la app, que ofrece la misma API. El content script no puede hacerlo,
 // porque YouTube es https y el navegador bloquearia sus peticiones a un servidor http.
 //
 // No hay temporizadores: es el content script quien pregunta cada poco, y cada mensaje
@@ -32,12 +32,15 @@ async function loadConfig() {
   const { serverUrl, token, quality } = await chrome.storage.local.get(["serverUrl", "token", "quality"]);
   if (!serverUrl || !token) {
     chrome.runtime.openOptionsPage();
-    throw new ServerError("Configura primero la URL y el token del servidor en las opciones.");
+    throw new ServerError("Conecta primero la app o tu servidor en las opciones.");
   }
   return { serverUrl, token, quality: validQualities.includes(quality) ? quality : "best" };
 }
 
-function getErrorMessage(status, serverMessage) {
+function getErrorMessage(serverUrl, status, serverMessage) {
+  if (status === 401 && serverUrl === appUrl) {
+    return "La app no reconoce la extensión. Vuelve a conectarla en las opciones.";
+  }
   if (status === 401) {
     return "El token no es correcto. Revísalo en las opciones de la extensión.";
   }
@@ -56,7 +59,7 @@ async function callServer({ serverUrl, token }, path, options = {}) {
     response = await fetch(`${serverUrl}${path}`, {
       method: options.method ?? "GET",
       headers: {
-        Authorization: `Bearer ${token}`,
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
         ...(options.body ? { "Content-Type": "application/json" } : {})
       },
       body: options.body ? JSON.stringify(options.body) : undefined,
@@ -68,14 +71,17 @@ async function callServer({ serverUrl, token }, path, options = {}) {
     });
   } catch (error) {
     console.error("Error de red:", error.message);
-    throw new ServerError("No se puede conectar con el servidor. Comprueba que está encendido y la URL.", true);
+    const message = serverUrl === appUrl
+      ? "La app no responde. Comprueba que está abierta: su icono aparece junto al reloj."
+      : "No se puede conectar con el servidor. Comprueba que está encendido y la URL.";
+    throw new ServerError(message, true);
   }
 
   // Sin cuerpo (204) o con una pagina de error de un proxy, no hay JSON.
   const responseBody = await response.json().catch(() => null);
   if (!response.ok) {
     const isTemporary = response.status === 429 || (response.status >= 502 && response.status <= 504);
-    throw new ServerError(getErrorMessage(response.status, responseBody?.error), isTemporary);
+    throw new ServerError(getErrorMessage(serverUrl, response.status, responseBody?.error), isTemporary);
   }
   return responseBody;
 }
@@ -180,6 +186,33 @@ async function testConnection({ serverUrl, token }) {
   return { ytDlpVersion, freeBytes, version };
 }
 
+// --- App para Windows ---
+
+// La app reconoce a la extension por su ID, que el navegador pone en la cabecera Origin.
+async function connectApp() {
+  const { token } = await callServer({ serverUrl: appUrl }, "/api/pair", { method: "POST" });
+  return { token };
+}
+
+async function getAppStatus() {
+  const { serverUrl, token } = await loadConfig();
+  if (serverUrl !== appUrl) {
+    throw new ServerError("La extensión no está conectada con la app.");
+  }
+  const { ytDlpVersion, componentsError, isAutostartEnabled, version } =
+    await callServer({ serverUrl, token }, "/api/status");
+  return { ytDlpVersion, componentsError, isAutostartEnabled, version };
+}
+
+async function setAppAutostart({ isEnabled }) {
+  const { token } = await loadConfig();
+  const { isAutostartEnabled } = await callServer({ serverUrl: appUrl, token }, "/api/autostart", {
+    method: "PUT",
+    body: { isEnabled }
+  });
+  return { isAutostartEnabled };
+}
+
 // --- Configuracion desde el panel del servidor ---
 
 // El puente esta en todos los puertos del servidor, porque los permisos no los distinguen. Solo
@@ -237,8 +270,8 @@ async function testPanelSettings(message, sender) {
 }
 
 const messageHandlers = { downloadVideo, checkStatus };
-// Solo para las paginas de la extension: recibe el token en el mensaje.
-const pageMessageHandlers = { testConnection };
+// Solo para las paginas de la extension: manejan el token.
+const pageMessageHandlers = { testConnection, connectApp, getAppStatus, setAppAutostart };
 // Para el puente del panel. Cada uno comprueba que la pagina es la del servidor configurado.
 const panelMessageHandlers = { getPanelSettings, savePanelSettings, testPanelSettings };
 

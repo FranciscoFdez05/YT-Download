@@ -2,6 +2,8 @@
 // opciones y el service worker, que atiende los cambios hechos desde el panel del servidor.
 
 const panelBridgeId = "panelBridge";
+// La app para Windows. El puerto es fijo: esta en app/src/main.rs.
+const appUrl = "http://127.0.0.1:5091";
 
 /**
  * Valida los datos de un formulario.
@@ -38,7 +40,8 @@ function getServerPatterns(serverUrl) {
 }
 
 /**
- * Deja el puente con el panel activo solo en la pagina principal del servidor.
+ * Deja el puente con el panel activo solo en la pagina principal del servidor. La app no tiene
+ * panel, asi que con ella se quita.
  * @param {string} serverUrl Origen del servidor.
  */
 async function registerPanelBridge(serverUrl) {
@@ -52,7 +55,11 @@ async function registerPanelBridge(serverUrl) {
     persistAcrossSessions: true
   };
   const registeredScripts = await chrome.scripting.getRegisteredContentScripts({ ids: [panelBridgeId] });
-  if (registeredScripts.length > 0) {
+  if (serverUrl === appUrl) {
+    if (registeredScripts.length > 0) {
+      await chrome.scripting.unregisterContentScripts({ ids: [panelBridgeId] });
+    }
+  } else if (registeredScripts.length > 0) {
     await chrome.scripting.updateContentScripts([bridgeScript]);
   } else {
     await chrome.scripting.registerContentScripts([bridgeScript]);
@@ -60,11 +67,15 @@ async function registerPanelBridge(serverUrl) {
 }
 
 /**
- * Guarda una configuracion ya validada y retira los permisos del servidor anterior.
+ * Guarda una configuracion ya validada y retira los permisos del servidor anterior. Al pasar a la
+ * app recuerda el servidor, para poder volver sin buscar otra vez el token.
  * @param {{serverUrl: string, token: string, quality: string}} settings Configuracion.
  */
 async function saveSettings(settings) {
-  const { serverUrl: previousUrl } = await chrome.storage.local.get("serverUrl");
+  const { serverUrl: previousUrl, token: previousToken } = await chrome.storage.local.get(["serverUrl", "token"]);
+  if (previousUrl && previousUrl !== appUrl && settings.serverUrl === appUrl) {
+    await chrome.storage.local.set({ previousServer: { serverUrl: previousUrl, token: previousToken } });
+  }
   await chrome.storage.local.set(settings);
   await registerPanelBridge(settings.serverUrl);
   if (previousUrl && new URL(previousUrl).hostname !== new URL(settings.serverUrl).hostname) {

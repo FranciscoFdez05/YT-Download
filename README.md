@@ -18,7 +18,7 @@
 
 ---
 
-Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descargar video** al menú de tres puntos de YouTube. Una Raspberry Pi de tu red descarga el video con [yt-dlp](https://github.com/yt-dlp/yt-dlp), lo entrega a tu navegador y borra su copia.
+Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descargar video** al menú de tres puntos de YouTube. Una [app para Windows](#app-para-windows) en tu propio PC, o una Raspberry Pi de tu red, descarga el video con [yt-dlp](https://github.com/yt-dlp/yt-dlp), lo entrega a tu navegador y borra su copia.
 
 <p align="center">
   <img src="docs/images/menu.png" alt="Menú de YouTube con la fila Descargar video" width="400">
@@ -30,6 +30,7 @@ Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descar
 ## ✨ Características ✨
 
 - **Integrada en YouTube**: la fila copia el estilo del menú y funciona en búsqueda, recomendados, Shorts y la página del video, en tema claro y oscuro.
+- **Con o sin servidor**: una app ligera para Windows, que funciona en segundo plano, o un servidor en Docker para toda tu red.
 - **Progreso real**: un aviso muestra el porcentaje, el procesado y el motivo si algo falla.
 - **Nada se acumula**: el servidor borra cada video en cuanto lo entrega y limpia los que nadie recoge.
 - **Calidad a elegir**: la más alta disponible, 1080p, 720p, 480p o solo audio.
@@ -41,14 +42,42 @@ Extensión para Vivaldi, Chrome y otros navegadores Chromium que añade **Descar
 
 | Para | Necesitas |
 |---|---|
+| **La app** | Windows 10 u 11, de 32 o 64 bits, y unos 60 MB de disco. En ARM, Windows 11. Sustituye al servidor |
 | **El servidor** | Raspberry Pi u otro equipo con Linux de 64 bits (arm64 o amd64), git y [Docker Engine](https://docs.docker.com/engine/install/) con Compose v2. El instalador ofrece ponerlos si faltan |
 | **La extensión** | Vivaldi, Chrome, Edge, Brave u otro navegador basado en Chromium |
 | **Acceso con HTTPS** | [Tailscale](https://tailscale.com/download) en el servidor y en el PC (recomendado), o instalar en el PC el certificado del [panel web](#panel-web) |
-| **Desarrollar** | Python 3.12 o superior |
+| **Desarrollar** | Python 3.12 o superior para el servidor. Rust, con las herramientas de C++ de Visual Studio, para la app |
 
 También se puede construir en una Raspberry con sistema de 32 bits (armv7). Ahí usa QuickJS en lugar de Deno para resolver los desafíos de YouTube, que es más lento. Para saber cuál tienes, ejecuta `dpkg --print-architecture`.
 
 ## 📦 Guía de instalación ⚙
+
+Elige quién descarga los videos:
+
+- **Tu PC**, si usas Windows: es lo más sencillo. Instala la [extensión](#3-extensión) (pasos 1 a 3) y sigue con la [app](#app-para-windows).
+- **Un servidor**, para varios equipos o si no usas Windows: sigue los pasos 1 a 3.
+
+### App para Windows
+
+1. Descárgala de la [última versión](https://github.com/FranciscoFdez05/YT-Download/releases/latest), según tu equipo. Si dudas, x64:
+
+   | Tu Windows | Instalador | Portable |
+   |---|---|---|
+   | 64 bits (lo habitual) | `win-x64-setup` | `win-x64-portable` |
+   | 32 bits | `win-x86-setup` | `win-x86-portable` |
+   | ARM | `win-arm64-setup` | `win-arm64-portable` |
+
+2. Ábrela. No está firmada, así que Windows puede avisar: pulsa **Más información** y **Ejecutar de todas formas**. Aparece un icono junto al reloj y, la primera vez, descarga yt-dlp, ffmpeg y QuickJS, unos 55 MB.
+3. En las opciones de la extensión, elige **En este PC, con la app para Windows**, pulsa **Conectar con la app** y acepta el permiso.
+4. Si quieres que se abra sola al encender el PC, marca **Iniciar la app con Windows**. También está en el menú del icono. Por defecto está desactivado.
+
+   <p align="center">
+     <img src="docs/images/vistaApp.png" alt="Opciones de la extensión conectadas con la app" width="500">
+   </p>
+
+yt-dlp se actualiza solo cada día. Para actualizar la app, abre el instalador nuevo; con el portable, elige **Salir** en el menú del icono y abre el nuevo.
+
+Los dos guardan sus datos en `%LOCALAPPDATA%\YT-Download`. Al desinstalar se borran; con el portable, desmarca el inicio con Windows, elige **Salir** y borra esa carpeta.
 
 ### 1. Servidor
 
@@ -102,7 +131,7 @@ El certificado dura 90 días. `docker-up.sh` y `docker-update.sh` lo renuevan, a
 1. En tu PC, descarga [YT-Download-extension.zip](https://github.com/FranciscoFdez05/YT-Download/releases/latest/download/YT-Download-extension.zip) y extráelo en una carpeta definitiva: el navegador lee la extensión de ahí.
 2. Abre `chrome://extensions` (en Vivaldi, `vivaldi://extensions`) y activa el **modo de desarrollador**.
 3. Pulsa **Cargar descomprimida** y elige la carpeta `YT-Download-extension`.
-4. En las opciones, que se abren solas, pega la URL y el token del [paso 1](#1-servidor), elige la calidad y pulsa **Guardar**. El navegador pedirá permiso para acceder a tu servidor: acéptalo y aparecerá **Opciones guardadas**.
+4. En las opciones, que se abren solas, elige **En mi propio servidor**, pega la URL y el token del [paso 1](#1-servidor), elige la calidad y pulsa **Guardar**. El navegador pedirá permiso para acceder a tu servidor: acéptalo y aparecerá **Opciones guardadas**.
 
    <p align="center">
      <img src="docs/images/vistaWeb.png" alt="Opciones de la extensión con la URL, el token y la calidad rellenos" width="500">
@@ -194,6 +223,7 @@ Para actualizar la extensión, sustituye su carpeta por la del ZIP nuevo y pulsa
 | YouTube rechazó la descarga | yt-dlp está anticuado: actualízalo con uno de los comandos de arriba |
 | No se puede conectar con el servidor | Comprueba la URL y que el PC está en la misma red o en Tailscale |
 | El token no es correcto | Míralo en el servidor con `grep API_TOKEN .env` |
+| La app no responde | Ábrela: su icono debe estar junto al reloj, quizá entre los ocultos. Sus errores quedan en `%LOCALAPPDATA%\YT-Download\app.log` |
 | La fila no aparece | Recarga la página. Si YouTube ha cambiado, actualiza `youtubeSelectors`, al inicio de `extension/content.js` |
 | Docker avisa de que no admite límites de memoria | En Raspberry Pi OS, añade `cgroup_enable=memory` al final de la línea de `/boot/firmware/cmdline.txt` y reinicia |
 
@@ -232,6 +262,8 @@ Para no desgastar la tarjeta SD, cambia `DOWNLOAD_DIR` por una carpeta de:
 - Los logs no guardan el token, los enlaces ni las URL.
 - El `.env` contiene el token. Está excluido de git: no lo compartas. Para cambiarlo, deja `API_TOKEN` vacío y ejecuta `./docker-setup`.
 
+La app para Windows solo escucha en `127.0.0.1`, el propio PC, en el puerto 5091. Entrega su token únicamente a esta extensión, que reconoce por su ID, y comprueba el SHA-256 de todo lo que descarga.
+
 ### Arquitectura
 
 | Servicio | Contenedor | Función |
@@ -266,6 +298,16 @@ El despliegue sigue el de [PorfolioManager](https://github.com/FranciscoFdez05/P
    pip install --require-hashes -r requirements-dev.txt
    python -m pytest tests
    ```
+
+   Si cambias la app, desde `app/` y en Windows:
+
+   ```powershell
+   cargo clippy --all-targets -- -D warnings
+   cargo test
+   ./package.ps1
+   ```
+
+   `package.ps1` crea los instaladores y portables con [Inno Setup 6](https://jrsoftware.org/isinfo.php). Si cambias las dependencias, ejecuta también `python tools/generateNotices.py` desde la raíz.
 
 4. Haz commit y abre un Pull Request.
 

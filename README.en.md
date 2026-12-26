@@ -18,7 +18,7 @@
 
 ---
 
-Extension for Vivaldi, Chrome and other Chromium browsers that adds **Descargar video** (download video) to YouTube's three-dot menu. A Raspberry Pi on your network downloads the video with [yt-dlp](https://github.com/yt-dlp/yt-dlp), hands it to your browser and deletes its copy. The extension and the scripts are in Spanish.
+Extension for Vivaldi, Chrome and other Chromium browsers that adds **Descargar video** (download video) to YouTube's three-dot menu. A [Windows app](#windows-app) on your own PC, or a Raspberry Pi on your network, downloads the video with [yt-dlp](https://github.com/yt-dlp/yt-dlp), hands it to your browser and deletes its copy. The extension, the app and the scripts are in Spanish.
 
 <p align="center">
   <img src="docs/images/menu.png" alt="YouTube menu with the Descargar video row" width="400">
@@ -30,6 +30,7 @@ Extension for Vivaldi, Chrome and other Chromium browsers that adds **Descargar 
 ## ✨ Features ✨
 
 - **Blends into YouTube**: the row copies the menu's style and works in search, recommendations, Shorts and the video page, in light and dark themes.
+- **With or without a server**: a lightweight Windows app that runs in the background, or a Docker server for your whole network.
 - **Real progress**: a notice shows the percentage, the processing stage and the reason if something fails.
 - **Nothing piles up**: the server deletes each video as soon as it is delivered and cleans up the ones nobody collects.
 - **Choice of quality**: highest available, 1080p, 720p, 480p or audio only.
@@ -41,14 +42,42 @@ Extension for Vivaldi, Chrome and other Chromium browsers that adds **Descargar 
 
 | For | You need |
 |---|---|
+| **The app** | Windows 10 or 11, 32-bit or 64-bit, and about 60 MB of disk space. On ARM, Windows 11. It replaces the server |
 | **The server** | A Raspberry Pi or another 64-bit Linux machine (arm64 or amd64), git and [Docker Engine](https://docs.docker.com/engine/install/) with Compose v2. The installer offers to add them if missing |
 | **The extension** | Vivaldi, Chrome, Edge, Brave or another Chromium-based browser |
 | **HTTPS access** | [Tailscale](https://tailscale.com/download) on the server and the PC (recommended), or installing the [web panel](#web-panel) certificate on the PC |
-| **Development** | Python 3.12 or later |
+| **Development** | Python 3.12 or later for the server. Rust, with the Visual Studio C++ tools, for the app |
 
 It can also be built on a Raspberry Pi with a 32-bit system (armv7). There it uses QuickJS instead of Deno to solve YouTube's challenges, which is slower. To find out which one you have, run `dpkg --print-architecture`.
 
 ## 📦 Installation guide ⚙
+
+Choose what downloads the videos:
+
+- **Your PC**, if you use Windows: this is the simplest option. Install the [extension](#3-extension) (steps 1 to 3) and continue with the [app](#windows-app).
+- **A server**, for several computers or if you do not use Windows: follow steps 1 to 3.
+
+### Windows app
+
+1. Download it from the [latest release](https://github.com/FranciscoFdez05/YT-Download/releases/latest), depending on your computer. If in doubt, x64:
+
+   | Your Windows | Installer | Portable |
+   |---|---|---|
+   | 64-bit (most common) | `win-x64-setup` | `win-x64-portable` |
+   | 32-bit | `win-x86-setup` | `win-x86-portable` |
+   | ARM | `win-arm64-setup` | `win-arm64-portable` |
+
+2. Open it. It is not signed, so Windows may warn you: click **More info** and **Run anyway**. An icon appears next to the clock and, the first time, it downloads yt-dlp, ffmpeg and QuickJS, about 55 MB.
+3. In the extension's options, choose **En este PC, con la app para Windows** (on this PC, with the Windows app), click **Conectar con la app** (connect to the app) and accept the permission.
+4. If you want it to open by itself when the PC starts, tick **Iniciar la app con Windows** (start the app with Windows). The icon's menu has it too. It is off by default.
+
+   <p align="center">
+     <img src="docs/images/vistaApp.png" alt="Extension options connected to the app" width="500">
+   </p>
+
+yt-dlp updates itself every day. To update the app, open the new installer; with the portable version, choose **Salir** (quit) in the icon's menu and open the new one.
+
+Both keep their data in `%LOCALAPPDATA%\YT-Download`. Uninstalling deletes it; with the portable version, untick starting with Windows, choose **Salir** and delete that folder.
 
 ### 1. Server
 
@@ -102,7 +131,7 @@ The certificate lasts 90 days. `docker-up.sh` and `docker-update.sh` renew it, s
 1. On your PC, download [YT-Download-extension.zip](https://github.com/FranciscoFdez05/YT-Download/releases/latest/download/YT-Download-extension.zip) and extract it to a permanent folder: the browser reads the extension from there.
 2. Open `chrome://extensions` (in Vivaldi, `vivaldi://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the `YT-Download-extension` folder.
-4. In the options page, which opens by itself, paste the URL and the token from [step 1](#1-server), choose the quality (**Calidad por defecto**) and click **Guardar** (save). The browser will ask for permission to access your server: accept it and **Opciones guardadas** (options saved) will appear.
+4. In the options page, which opens by itself, choose **En mi propio servidor** (on my own server), paste the URL and the token from [step 1](#1-server), choose the quality (**Calidad por defecto**) and click **Guardar** (save). The browser will ask for permission to access your server: accept it and **Opciones guardadas** (options saved) will appear.
 
    <p align="center">
      <img src="docs/images/vistaWeb.png" alt="Extension options with the URL, token and quality filled in" width="500">
@@ -194,6 +223,7 @@ To update the extension, replace its folder with the one in the new ZIP and clic
 | "YouTube rechazó la descarga" (YouTube rejected the download) | yt-dlp is out of date: update it with one of the commands above |
 | "No se puede conectar con el servidor" (cannot connect) | Check the URL and that the PC is on the same network or on Tailscale |
 | "El token no es correcto" (wrong token) | Look it up on the server with `grep API_TOKEN .env` |
+| The app does not respond | Open it: its icon should be next to the clock, perhaps among the hidden ones. Its errors are in `%LOCALAPPDATA%\YT-Download\app.log` |
 | The row does not appear | Reload the page. If YouTube has changed, update `youtubeSelectors` at the top of `extension/content.js` |
 | Docker warns that memory limits are not supported | On Raspberry Pi OS, add `cgroup_enable=memory` to the end of the line in `/boot/firmware/cmdline.txt` and reboot |
 
@@ -232,6 +262,8 @@ To avoid wearing out the SD card, point `DOWNLOAD_DIR` to a folder on:
 - The logs do not record the token, the links or the URLs.
 - `.env` contains the token. It is excluded from git: do not share it. To change it, leave `API_TOKEN` empty and run `./docker-setup`.
 
+The Windows app only listens on `127.0.0.1`, the PC itself, on port 5091. It gives its token only to this extension, which it recognises by its ID, and checks the SHA-256 of everything it downloads.
+
 ### Architecture
 
 | Service | Container | Role |
@@ -266,6 +298,16 @@ The deployment follows [PorfolioManager](https://github.com/FranciscoFdez05/Porf
    pip install --require-hashes -r requirements-dev.txt
    python -m pytest tests
    ```
+
+   If you change the app, from `app/` and on Windows:
+
+   ```powershell
+   cargo clippy --all-targets -- -D warnings
+   cargo test
+   ./package.ps1
+   ```
+
+   `package.ps1` creates the installers and portable versions with [Inno Setup 6](https://jrsoftware.org/isinfo.php). If you change the dependencies, also run `python tools/generateNotices.py` from the root.
 
 4. Commit and open a Pull Request.
 

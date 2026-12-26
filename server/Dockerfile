@@ -12,6 +12,10 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 
 # docker-update.sh la usa para borrar solo las imagenes viejas de este proyecto.
 LABEL io.github.franciscofdez05.project=yt-download
+# Vincula la imagen publicada en ghcr.io con el repositorio.
+LABEL org.opencontainers.image.source=https://github.com/FranciscoFdez05/YT-Download \
+      org.opencontainers.image.description="Servidor de YT-Download" \
+      org.opencontainers.image.licenses=MIT
 
 WORKDIR /app
 

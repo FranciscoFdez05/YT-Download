@@ -19,3 +19,7 @@ venv/
 /server/certs/
 /server/caddy/
 /server/.update.lock*/
+
+# Compilacion de la app
+/app/target/
+/app/dist/

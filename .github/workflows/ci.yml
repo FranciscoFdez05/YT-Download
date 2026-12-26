@@ -38,6 +38,65 @@ jobs:
           cd server
           shellcheck -x docker-setup docker-up.sh docker-update.sh docker-common.sh entrypoint.sh tools/actualizador/*.sh
 
+  # La app para Windows. release.yml publica los archivos que salen de aqui.
+  app:
+    runs-on: windows-2025
+    timeout-minutes: 30
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - name: Preparar Rust
+        run: |
+          rustup component add rustfmt clippy
+          rustup target add i686-pc-windows-msvc aarch64-pc-windows-msvc
+
+      - name: Formato y avisos
+        run: |
+          cargo fmt --check
+          if ($LASTEXITCODE) { exit 1 }
+          cargo clippy --locked --all-targets -- -D warnings
+
+      - name: Tests en 64 y 32 bits
+        run: |
+          cargo test --locked
+          if ($LASTEXITCODE) { exit 1 }
+          cargo test --locked --target i686-pc-windows-msvc
+
+      - name: Instaladores y portables
+        run: ./package.ps1
+
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: app
+          path: app/dist/*.exe
+          if-no-files-found: error
+
+  # Instala, actualiza y desinstala cada arquitectura en un Windows donde se ejecuta de verdad.
+  app-install:
+    needs: app
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - {runner: windows-2025, architecture: x64}
+          - {runner: windows-2025, architecture: x86}
+          - {runner: windows-11-arm, architecture: arm64}
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: app
+          path: dist
+
+      - name: Portable e instalador
+        run: ./app/testInstaller.ps1 -Architecture ${{ matrix.architecture }} -DistDir dist
+
   # Levanta el servidor con los mismos scripts que se usan en la Raspberry, tambien en arm64.
   docker:
     strategy:

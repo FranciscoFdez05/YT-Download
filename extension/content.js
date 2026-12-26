@@ -387,7 +387,7 @@ async function followJob(jobId, toastElement) {
 }
 
 async function requestDownload(videoUrl) {
-  const toastElement = showToast("Enviando al servidor...");
+  const toastElement = showToast("Preparando la descarga...");
   const response = await sendToBackground({ type: downloadMessageType, url: videoUrl });
   if (!response.ok) {
     finishToast(toastElement, { text: response.error, isError: true });
