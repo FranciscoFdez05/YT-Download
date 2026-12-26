@@ -64,7 +64,7 @@ Name: "{autodesktop}\{#AppName}"; Filename: "{app}\{#AppName}.exe"; Tasks: deskt
 [Run]
 Filename: "{app}\{#AppName}.exe"; Description: "{cm:LaunchProgram,{#AppName}}"; Flags: nowait postinstall skipifsilent
 ; Una actualizacion silenciosa deja la app como estaba.
-Filename: "{app}\{#AppName}.exe"; Flags: nowait; Check: ShouldReopen
+Filename: "{app}\{#AppName}.exe"; Parameters: "--background"; Flags: nowait; Check: ShouldReopen
 
 [UninstallDelete]
 ; Componentes descargados, token y registro.

@@ -67,13 +67,15 @@ Elige quién descarga los videos:
    | 32 bits | `win-x86-setup` | `win-x86-portable` |
    | ARM | `win-arm64-setup` | `win-arm64-portable` |
 
-2. Ábrela. No está firmada, así que Windows puede avisar: pulsa **Más información** y **Ejecutar de todas formas**. Aparece un icono junto al reloj y, la primera vez, descarga yt-dlp, ffmpeg y QuickJS, unos 55 MB.
+2. Ábrela. No está firmada, así que Windows puede avisar: pulsa **Más información** y **Ejecutar de todas formas**. Se abre su ventana de configuración, aparece un icono junto al reloj y, la primera vez, descarga yt-dlp, ffmpeg y QuickJS, unos 55 MB.
 3. En las opciones de la extensión, elige **En este PC, con la app para Windows**, pulsa **Conectar con la app** y acepta el permiso.
-4. Si quieres que se abra sola al encender el PC, marca **Iniciar la app con Windows**. También está en el menú del icono. Por defecto está desactivado.
+4. Si quieres que se abra sola al encender el PC, marca **Iniciar la app con Windows**. También está en la configuración de la app y en el menú del icono. Por defecto está desactivado, y al arrancar así no se abre ninguna ventana.
 
    <p align="center">
      <img src="docs/images/vistaApp.png" alt="Opciones de la extensión conectadas con la app" width="500">
    </p>
+
+Para abrir la configuración de la app, pulsa su icono o vuelve a abrirla desde el menú Inicio. Muestra su estado, las versiones y el espacio libre. Cerrar la ventana no cierra la app: para eso está **Salir de la app**.
 
 yt-dlp se actualiza solo cada día. Para actualizar la app, abre el instalador nuevo; con el portable, elige **Salir** en el menú del icono y abre el nuevo.
 

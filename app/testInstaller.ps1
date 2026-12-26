@@ -80,7 +80,7 @@ try {
     Wait-Api | Out-Null
     $headers = Get-Headers
     $autostart = Invoke-RestMethod "$apiUrl/autostart" -Method Put -Headers $headers -Body '{"isEnabled":true}'
-    Assert ($autostart.isAutostartEnabled -and (Get-Autostart) -eq "`"$installDir\YT-Download.exe`"") "activa el inicio con Windows"
+    Assert ($autostart.isAutostartEnabled -and (Get-Autostart) -eq "`"$installDir\YT-Download.exe`" --background") "activa el inicio con Windows"
     $oldId = (Get-App).Id
 
     Install $setup

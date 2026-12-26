@@ -3,6 +3,20 @@
 Los cambios relevantes de cada versión se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.1.2] - 2026-12-26
+
+La app para Windows ya tiene una ventana de configuración.
+
+### Añadido
+
+- Ventana de configuración de la app, con su estado, las versiones, el espacio libre y el inicio con Windows. Se abre al ejecutar la app o al pulsar su icono, y al cerrarla la app sigue en marcha.
+
+### Cambiado
+
+- Pulsar el icono abre la configuración. El menú sigue en el clic derecho.
+- Abrir la app cuando ya está en marcha muestra la configuración en lugar de un aviso.
+- Al iniciarse con Windows, la app se queda en segundo plano, sin abrir la ventana. Si ya lo tenías activado, la app lo ajusta la primera vez que se abre.
+
 ## [1.1.1] - 2026-12-26
 
 Los videos ya se pueden descargar en el propio PC, sin montar un servidor. La 1.1.0 no llegó a publicarse: esta es la primera versión con la app.

@@ -1,29 +1,31 @@
-//! Icono junto al reloj: unica interfaz de la app.
+//! Icono junto al reloj, con su menu. Al pulsarlo se abre la configuracion.
 
+use std::ffi::c_void;
 use std::mem;
 use std::ptr::{null, null_mut};
+use std::sync::atomic::{AtomicPtr, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::{fs, process::Command};
 
 use windows_sys::Win32::Foundation::{HWND, LPARAM, LRESULT, POINT, WPARAM};
 use windows_sys::Win32::System::LibraryLoader::GetModuleHandleW;
 use windows_sys::Win32::UI::Shell::{
-    NIF_ICON, NIF_INFO, NIF_MESSAGE, NIF_TIP, NIIF_INFO, NIM_ADD, NIM_DELETE, NIM_MODIFY, NOTIFYICONDATAW,
-    Shell_NotifyIconW,
+    NIF_ICON, NIF_MESSAGE, NIF_TIP, NIM_ADD, NIM_DELETE, NOTIFYICONDATAW, Shell_NotifyIconW,
 };
 use windows_sys::Win32::UI::WindowsAndMessaging::*;
 
 use crate::jobs::JobManager;
 use crate::system::{self, to_wide};
-use crate::{VERSION, autostart};
+use crate::{VERSION, autostart, settings};
 
 const CLASS_NAME: &str = "YtDownloadAppWindow";
 const TRAY_MESSAGE: u32 = WM_APP + 1;
 /// La envia otra copia de la app al abrirse, antes de cerrarse.
-const ALREADY_RUNNING_MESSAGE: u32 = WM_APP + 2;
+const OPEN_SETTINGS_MESSAGE: u32 = WM_APP + 2;
 const AUTOSTART_ITEM: usize = 1;
 const NOTICES_ITEM: usize = 2;
 const QUIT_ITEM: usize = 3;
+const SETTINGS_ITEM: usize = 4;
 /// Dentro del ejecutable, porque el portable es un unico archivo.
 const NOTICES: &str = include_str!("../THIRD-PARTY-NOTICES.txt");
 
@@ -34,17 +36,34 @@ struct TrayState {
 }
 
 static STATE: OnceLock<TrayState> = OnceLock::new();
+static WINDOW: AtomicPtr<c_void> = AtomicPtr::new(null_mut());
 
-/// Si la app ya esta abierta, hace que lo diga y devuelve true.
-pub fn notify_running() -> bool {
+pub fn manager() -> Option<&'static JobManager> {
+    STATE.get().map(|state| &*state.manager)
+}
+
+/// Quita el icono y cierra la app.
+pub fn quit() {
+    unsafe { DestroyWindow(WINDOW.load(Ordering::Relaxed)) };
+}
+
+/// Si la app ya esta abierta, hace que muestre su configuracion y devuelve true.
+pub fn notify_running(is_window_wanted: bool) -> bool {
     unsafe {
         let window = FindWindowW(to_wide(CLASS_NAME).as_ptr(), null());
-        !window.is_null() && PostMessageW(window, ALREADY_RUNNING_MESSAGE, 0, 0) != 0
+        if window.is_null() || !is_window_wanted {
+            return !window.is_null();
+        }
+        // Windows solo deja ponerse delante al programa que el usuario acaba de abrir, que es este.
+        let mut process_id = 0;
+        GetWindowThreadProcessId(window, &mut process_id);
+        AllowSetForegroundWindow(process_id);
+        PostMessageW(window, OPEN_SETTINGS_MESSAGE, 0, 0) != 0
     }
 }
 
 /// Muestra el icono y atiende al usuario hasta que elige salir.
-pub fn run(manager: Arc<JobManager>, is_first_run: bool) -> Result<(), String> {
+pub fn run(manager: Arc<JobManager>, is_window_wanted: bool) -> Result<(), String> {
     unsafe {
         let taskbar_created = RegisterWindowMessageW(to_wide("TaskbarCreated").as_ptr());
         let _ = STATE.set(TrayState { manager, taskbar_created });
@@ -73,17 +92,17 @@ pub fn run(manager: Arc<JobManager>, is_first_run: bool) -> Result<(), String> {
             return Err("No se pudo crear el icono de YT-Download.".to_string());
         }
         add_icon(window);
-        if is_first_run {
-            show_balloon(
-                window,
-                "YT-Download está en marcha",
-                "Vuelve a las opciones de la extensión y pulsa Conectar con la app.",
-            );
+        WINDOW.store(window, Ordering::Relaxed);
+        if is_window_wanted {
+            settings::open();
         }
 
         let mut message: MSG = mem::zeroed();
         while GetMessageW(&mut message, null_mut(), 0, 0) > 0 {
-            DispatchMessageW(&message);
+            if !settings::handle_keyboard(&message) {
+                TranslateMessage(&message);
+                DispatchMessageW(&message);
+            }
         }
     }
     Ok(())
@@ -118,21 +137,19 @@ fn add_icon(window: HWND) {
     }
 }
 
-fn show_balloon(window: HWND, title: &str, text: &str) {
-    let mut data = create_icon_data(window);
-    data.uFlags = NIF_INFO;
-    data.dwInfoFlags = NIIF_INFO;
-    data.szInfoTitle = to_fixed(title);
-    data.szInfo = to_fixed(text);
-    unsafe { Shell_NotifyIconW(NIM_MODIFY, &data) };
-}
-
-fn show_notices(manager: &JobManager) {
+pub fn show_notices() {
+    let Some(manager) = manager() else { return };
     let notices_path = manager.base_dir.join("THIRD-PARTY-NOTICES.txt");
     let result =
         fs::write(&notices_path, NOTICES).and_then(|()| Command::new("notepad.exe").arg(&notices_path).spawn());
     if let Err(error) = result {
         system::show_error(&format!("No se pudieron mostrar los avisos de licencia: {error}"));
+    }
+}
+
+pub fn toggle_autostart() {
+    if let Err(error) = autostart::set_enabled(!autostart::is_enabled()) {
+        system::show_error(&format!("No se pudo cambiar el inicio con Windows: {error}"));
     }
 }
 
@@ -143,12 +160,14 @@ fn show_menu(window: HWND, manager: &JobManager) {
         (None, Some(_)) => "sin componentes, revisa tu conexión",
         (None, None) => "preparándose...",
     };
-    let is_autostart_enabled = autostart::is_enabled();
     let selected_item = unsafe {
         let menu = CreatePopupMenu();
         AppendMenuW(menu, MF_STRING | MF_GRAYED, 0, to_wide(format!("YT-Download {VERSION}: {status}")).as_ptr());
         AppendMenuW(menu, MF_SEPARATOR, 0, null());
-        let check_flag = if is_autostart_enabled { MF_CHECKED } else { MF_UNCHECKED };
+        AppendMenuW(menu, MF_STRING, SETTINGS_ITEM, to_wide("Configuración").as_ptr());
+        // En negrita: es lo que hace pulsar el icono.
+        SetMenuDefaultItem(menu, SETTINGS_ITEM as u32, 0);
+        let check_flag = if autostart::is_enabled() { MF_CHECKED } else { MF_UNCHECKED };
         AppendMenuW(menu, MF_STRING | check_flag, AUTOSTART_ITEM, to_wide("Iniciar con Windows").as_ptr());
         AppendMenuW(menu, MF_STRING, NOTICES_ITEM, to_wide("Avisos de licencia").as_ptr());
         AppendMenuW(menu, MF_STRING, QUIT_ITEM, to_wide("Salir").as_ptr());
@@ -161,15 +180,10 @@ fn show_menu(window: HWND, manager: &JobManager) {
         selected_item as usize
     };
     match selected_item {
-        AUTOSTART_ITEM => {
-            if let Err(error) = autostart::set_enabled(!is_autostart_enabled) {
-                system::show_error(&format!("No se pudo cambiar el inicio con Windows: {error}"));
-            }
-        }
-        NOTICES_ITEM => show_notices(manager),
-        QUIT_ITEM => unsafe {
-            DestroyWindow(window);
-        },
+        SETTINGS_ITEM => settings::open(),
+        AUTOSTART_ITEM => toggle_autostart(),
+        NOTICES_ITEM => show_notices(),
+        QUIT_ITEM => quit(),
         _ => {}
     }
 }
@@ -179,12 +193,9 @@ unsafe extern "system" fn handle_message(window: HWND, message: u32, wparam: WPA
         return unsafe { DefWindowProcW(window, message, wparam, lparam) };
     };
     match message {
-        TRAY_MESSAGE if matches!(lparam as u32, WM_LBUTTONUP | WM_RBUTTONUP) => show_menu(window, &state.manager),
-        ALREADY_RUNNING_MESSAGE => show_balloon(
-            window,
-            "YT-Download ya está en marcha",
-            &format!("Versión {VERSION}. Para abrir otra, elige antes Salir en el menú del icono."),
-        ),
+        TRAY_MESSAGE if lparam as u32 == WM_LBUTTONUP => settings::open(),
+        TRAY_MESSAGE if lparam as u32 == WM_RBUTTONUP => show_menu(window, &state.manager),
+        OPEN_SETTINGS_MESSAGE => settings::open(),
         WM_DESTROY => unsafe {
             Shell_NotifyIconW(NIM_DELETE, &create_icon_data(window));
             PostQuitMessage(0);

@@ -1,5 +1,5 @@
 //! Servidor de YT-Download para el propio PC. Ofrece a la extension la misma API que el servidor
-//! de Docker, solo en 127.0.0.1, y vive como un icono junto al reloj.
+//! de Docker, solo en 127.0.0.1, y vive como un icono junto al reloj, desde el que se abre su configuracion.
 
 #![windows_subsystem = "windows"]
 
@@ -9,6 +9,7 @@ mod components;
 mod downloader;
 mod http;
 mod jobs;
+mod settings;
 mod system;
 mod tray;
 mod video;
@@ -23,6 +24,8 @@ use jobs::JobManager;
 /// Fijo, porque la extension no tiene otra forma de saberlo. Distinto del 5090 de Docker.
 pub const PORT: u16 = 5091;
 pub const VERSION: &str = env!("CARGO_PKG_VERSION");
+/// Arranca sin mostrar la ventana. Lo usan el inicio con Windows y el instalador al actualizar.
+pub const BACKGROUND_ARGUMENT: &str = "--background";
 const MAX_LOG_BYTES: u64 = 1024 * 1024;
 
 fn main() {
@@ -36,7 +39,8 @@ fn run() -> Result<(), String> {
     let base_dir = PathBuf::from(local_data).join("YT-Download");
     fs::create_dir_all(&base_dir).map_err(|error| format!("No se pudo crear {}: {error}", base_dir.display()))?;
 
-    if tray::notify_running() {
+    let is_window_wanted = !env::args_os().any(|argument| argument == BACKGROUND_ARGUMENT);
+    if tray::notify_running(is_window_wanted) {
         return Ok(());
     }
 
@@ -50,7 +54,7 @@ fn run() -> Result<(), String> {
     system::start_log(&log_path);
 
     autostart::repair();
-    let (token, is_first_run) = load_token(&base_dir)?;
+    let token = load_token(&base_dir)?;
     let manager = Arc::new(JobManager::new(base_dir));
     let worker = Arc::clone(&manager);
     thread::spawn(move || worker.run());
@@ -58,19 +62,19 @@ fn run() -> Result<(), String> {
     thread::spawn(move || api::serve(listener, server, token));
 
     system::log(&format!("YT-Download {VERSION} en marcha"));
-    tray::run(manager, is_first_run)
+    tray::run(manager, is_window_wanted)
 }
 
-/// Devuelve el token y si se acaba de crear, que es lo que distingue la primera ejecucion.
-fn load_token(base_dir: &std::path::Path) -> Result<(String, bool), String> {
+/// Lee el token, o lo crea la primera vez.
+fn load_token(base_dir: &std::path::Path) -> Result<String, String> {
     let token_path = base_dir.join("token");
     if let Ok(token) = fs::read_to_string(&token_path)
         && token.len() == 64
         && token.bytes().all(|byte| byte.is_ascii_hexdigit())
     {
-        return Ok((token, false));
+        return Ok(token);
     }
     let token = system::random_hex(32);
     fs::write(&token_path, &token).map_err(|error| format!("No se pudo guardar el token: {error}"))?;
-    Ok((token, true))
+    Ok(token)
 }

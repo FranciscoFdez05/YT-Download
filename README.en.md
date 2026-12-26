@@ -67,13 +67,15 @@ Choose what downloads the videos:
    | 32-bit | `win-x86-setup` | `win-x86-portable` |
    | ARM | `win-arm64-setup` | `win-arm64-portable` |
 
-2. Open it. It is not signed, so Windows may warn you: click **More info** and **Run anyway**. An icon appears next to the clock and, the first time, it downloads yt-dlp, ffmpeg and QuickJS, about 55 MB.
+2. Open it. It is not signed, so Windows may warn you: click **More info** and **Run anyway**. Its settings window opens, an icon appears next to the clock and, the first time, it downloads yt-dlp, ffmpeg and QuickJS, about 55 MB.
 3. In the extension's options, choose **En este PC, con la app para Windows** (on this PC, with the Windows app), click **Conectar con la app** (connect to the app) and accept the permission.
-4. If you want it to open by itself when the PC starts, tick **Iniciar la app con Windows** (start the app with Windows). The icon's menu has it too. It is off by default.
+4. If you want it to open by itself when the PC starts, tick **Iniciar la app con Windows** (start the app with Windows). The app's settings and the icon's menu have it too. It is off by default, and no window opens when the app starts this way.
 
    <p align="center">
      <img src="docs/images/vistaApp.png" alt="Extension options connected to the app" width="500">
    </p>
+
+To open the app's settings, click its icon or open the app again from the Start menu. They show its status, versions and free space. Closing the window does not close the app: use **Salir de la app** (quit the app) for that.
 
 yt-dlp updates itself every day. To update the app, open the new installer; with the portable version, choose **Salir** (quit) in the icon's menu and open the new one.
 

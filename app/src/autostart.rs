@@ -9,6 +9,7 @@ use windows_sys::Win32::System::Registry::{
     HKEY_CURRENT_USER, REG_SZ, RRF_RT_REG_BINARY, RRF_RT_REG_SZ, RegDeleteKeyValueW, RegGetValueW, RegSetKeyValueW,
 };
 
+use crate::BACKGROUND_ARGUMENT;
 use crate::system::to_wide;
 
 const RUN_KEY: &str = r"Software\Microsoft\Windows\CurrentVersion\Run";
@@ -44,11 +45,19 @@ pub fn is_enabled() -> bool {
 }
 
 /// Si se ha movido el portable, el inicio apuntaria a un archivo que ya no esta. Uno que sigue en
-/// su sitio no se toca: puede ser el de la version instalada.
+/// su sitio no se toca: puede ser el de la version instalada. Si es este mismo, se reescribe
+/// porque la 1.1.1 lo guardaba sin el argumento de segundo plano.
 pub fn repair() {
-    if read_command().is_some_and(|command| !Path::new(command.trim_matches('"')).exists()) {
+    let Some(command) = read_command() else { return };
+    let program = Path::new(find_program(&command));
+    if !program.exists() || env::current_exe().is_ok_and(|current| current == program) {
         let _ = write_command();
     }
+}
+
+/// Ruta del programa, que en el registro va entre comillas y seguida de sus argumentos.
+fn find_program(command: &str) -> &str {
+    command.split('"').nth(1).unwrap_or(command)
 }
 
 fn read_command() -> Option<String> {
@@ -80,7 +89,7 @@ pub fn set_enabled(is_enabled: bool) -> io::Result<()> {
 }
 
 fn write_command() -> io::Result<()> {
-    let command = to_wide(format!("\"{}\"", env::current_exe()?.display()));
+    let command = to_wide(format!("\"{}\" {BACKGROUND_ARGUMENT}", env::current_exe()?.display()));
     let status = unsafe {
         RegSetKeyValueW(
             HKEY_CURRENT_USER,
@@ -101,4 +110,15 @@ fn delete_value(key: &str) -> io::Result<()> {
 
 fn check(status: u32) -> io::Result<()> {
     if status == ERROR_SUCCESS { Ok(()) } else { Err(io::Error::from_raw_os_error(status as i32)) }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn finds_the_program_of_a_command() {
+        assert_eq!(find_program(r#""C:\Mi carpeta\YT-Download.exe" --background"#), r"C:\Mi carpeta\YT-Download.exe");
+        assert_eq!(find_program(r"C:\YT-Download.exe"), r"C:\YT-Download.exe");
+    }
 }
