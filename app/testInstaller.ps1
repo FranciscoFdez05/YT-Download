@@ -102,6 +102,10 @@ try {
     }
 
     Write-Host "Desinstalar"
+    # Recien abierta, cuando esta ejecutando yt-dlp: nada debe quedar bloqueando sus archivos.
+    Stop-App
+    Start-Process "$installDir\YT-Download.exe"
+    Wait-Api | Out-Null
     $uninstaller = $entry.UninstallString.Trim('"')
     Start-Process $uninstaller "/VERYSILENT /SUPPRESSMSGBOXES /NORESTART" -Wait
     foreach ($attempt in 1..40) { if (Test-Path $installDir) { Start-Sleep -Milliseconds 250 } }

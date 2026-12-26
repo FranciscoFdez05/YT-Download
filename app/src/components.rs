@@ -5,12 +5,12 @@
 use std::fs::{self, File};
 use std::io;
 use std::path::{Path, PathBuf};
-use std::process::Command;
+use std::process::{Command, Output, Stdio};
 
 use flate2::read::GzDecoder;
 use sha2::{Digest, Sha256};
 
-use crate::system::{self, hidden_command, system_tool};
+use crate::system::{self, ProcessGroup, hidden_command, system_tool};
 
 const YT_DLP_RELEASE: &str = "https://github.com/yt-dlp/yt-dlp/releases/latest/download";
 
@@ -122,7 +122,7 @@ impl Tools {
                 let mut decoder = GzDecoder::new(File::open(&download_path)?);
                 io::copy(&mut decoder, &mut File::create(&new_path)?)?;
                 // Compresion de Windows: pasa de 80 a 29 MB. Sin ella funciona igual.
-                let _ = system_tool("compact.exe").args(["/c", "/q", "/exe:lzx"]).arg(&new_path).output();
+                let _ = run(system_tool("compact.exe").args(["/c", "/q", "/exe:lzx"]).arg(&new_path));
             } else {
                 fs::rename(&download_path, &new_path)?;
             }
@@ -151,8 +151,18 @@ fn fetch(url: &str, destination: &Path) -> Result<(), String> {
     })
 }
 
+/// Ejecuta un programa que termina con la app si esta se cierra antes. Uno huerfano bloquearia sus
+/// archivos y el desinstalador no podria borrarlos.
+fn run(command: &mut Command) -> io::Result<Output> {
+    let mut child = command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
+    let _group = ProcessGroup::new(&child).inspect_err(|_| {
+        let _ = child.kill();
+    })?;
+    child.wait_with_output()
+}
+
 fn read_output(command: &mut Command) -> io::Result<String> {
-    let output = command.output()?;
+    let output = run(command)?;
     if output.status.success() {
         Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
     } else {

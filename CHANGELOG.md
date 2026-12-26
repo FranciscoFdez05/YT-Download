@@ -3,9 +3,9 @@
 Los cambios relevantes de cada versión se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/).
 
-## [1.1.0] - 2026-12-26
+## [1.1.1] - 2026-12-26
 
-Los videos ya se pueden descargar en el propio PC, sin montar un servidor.
+Los videos ya se pueden descargar en el propio PC, sin montar un servidor. La 1.1.0 no llegó a publicarse: esta es la primera versión con la app.
 
 ### Cambiado
 
@@ -15,14 +15,14 @@ Los videos ya se pueden descargar en el propio PC, sin montar un servidor.
 ### Añadido
 
 - App para Windows: descarga los videos en tu PC y los entrega al navegador, como el servidor. Funciona en segundo plano, con un icono junto al reloj, y usa unos 15 MB de memoria.
-- Instalador, `YT-Download-1.1.0-win-x64-setup.exe`: no pide permisos de administrador, crea el acceso en el menú Inicio, actualiza la versión anterior y se desinstala desde Windows.
-- Portable, `YT-Download-1.1.0-win-x64-portable.exe`: un único archivo de menos de 1 MB que funciona sin instalar nada.
+- Instalador, `YT-Download-1.1.1-win-x64-setup.exe`: no pide permisos de administrador, crea el acceso en el menú Inicio, actualiza la versión anterior y se desinstala desde Windows.
+- Portable, `YT-Download-1.1.1-win-x64-portable.exe`: un único archivo de menos de 1 MB que funciona sin instalar nada.
 - Los dos existen también para Windows de 32 bits (`win-x86`) y para ARM de 64 bits (`win-arm64`, con Windows 11).
 - La primera vez que se abre, la app descarga yt-dlp, ffmpeg y QuickJS y comprueba su SHA-256. Ocupan unos 55 MB. Después actualiza yt-dlp cada día.
 - «Conectar con la app», en las opciones de la extensión: la enlaza con un botón, sin copiar ninguna dirección ni token. La app solo escucha en el propio PC y solo entrega su token a esta extensión.
 - «Iniciar la app con Windows», en las opciones de la extensión y en el menú del icono. Está desactivado hasta que se elige.
 - Al pasar del servidor a la app, la extensión recuerda la URL y el token del servidor, por si quieres volver.
-- Imagen de Docker del servidor para amd64 y arm64: `docker pull ghcr.io/franciscofdez05/yt-download:1.1.0`. La instalación con `docker-setup` no cambia: sigue construyendo la imagen en tu equipo.
+- Imagen de Docker del servidor para amd64 y arm64: `docker pull ghcr.io/franciscofdez05/yt-download:1.1.1`. La instalación con `docker-setup` no cambia: sigue construyendo la imagen en tu equipo.
 
 ## [1.0.0] - 2026-12-16
 
