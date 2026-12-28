@@ -81,6 +81,9 @@ class Job:
 class DownloaderProtocol(Protocol):
     """Lo que necesita la cola de un descargador."""
 
+    def updateSettings(self, settings: Settings) -> None:
+        """Cambia los limites en marcha."""
+
     def download(
         self, url: str, quality: str, jobFolder: Path, observer: DownloadObserver, cancelEvent: threading.Event
     ) -> Path:
@@ -355,6 +358,7 @@ class JobManager:
         """
         with self.lock:
             self.settings = settings
+            self.downloader.updateSettings(settings)
             # La caducidad de los videos listos esta escrita en disco, para el worker.
             for job in self.jobs.values():
                 if job.status == JobStatus.ready:

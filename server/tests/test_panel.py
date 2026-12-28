@@ -13,7 +13,7 @@ from test_api import InstantDownloader, createReadyJob
 from test_httpsManager import FakeProxy
 
 authHeaders = {"Authorization": f"Bearer {testToken}"}
-validLimits = {"maxTmpGb": 3, "minFreeGb": 0, "fileTtlMinutes": 45}
+validLimits = {"maxTmpGb": 3, "minFreeGb": 0, "maxFilesizeGb": 8, "fileTtlMinutes": 45}
 
 
 def fetchNothing(path: str) -> str:
@@ -117,8 +117,35 @@ def testLimitsApplyPersistAndReset(openClient: Callable[..., TestClient]) -> Non
     assert (limits["fileTtlMinutes"], limits["isCustomized"]) == (30, False)
 
 
+def testVideoSizeReachesTheDownloader(createSettings: Callable[..., Settings]) -> None:
+    settings = createSettings()
+
+    def openApp() -> TestClient:
+        return TestClient(createApp(settings, versionChecker=RemoteVersionChecker(fetchNothing)))
+
+    with openApp() as client:
+        downloader = client.app.state.manager.downloader
+        assert downloader.settings.maxFilesizeBytes == 5_000
+        assert client.put("/api/limits", json=validLimits, headers=authHeaders).status_code == 204
+        assert downloader.settings.maxFilesizeBytes == 8 * 1024**3
+    with openApp() as client:
+        downloader = client.app.state.manager.downloader
+        assert downloader.settings.maxFilesizeBytes == 8 * 1024**3
+        assert client.delete("/api/limits", headers=authHeaders).status_code == 204
+        assert downloader.settings.maxFilesizeBytes == 5_000
+
+
+def testLimitsSavedByOlderVersionsKeepTheVideoSize(
+    openClient: Callable[..., TestClient], createSettings: Callable[..., Settings]
+) -> None:
+    (createSettings().dataDir / "limits.json").write_text('{"MAX_TMP_GB": 30}', encoding="utf-8")
+    limits = openClient(maxFilesizeBytes=4 * 1024**3).get("/api/jobs", headers=authHeaders).json()["limits"]
+    assert (limits["maxTmpGb"], limits["maxFilesizeGb"]) == (30, 4)
+
+
 @pytest.mark.parametrize(("changes", "expectedStatus"), [
     ({"maxTmpGb": 0}, 400), ({"minFreeGb": -1}, 400), ({"fileTtlMinutes": 0}, 400), ({"maxTmpGb": "nan"}, 400),
+    ({"maxFilesizeGb": 0}, 400),
     ({"fileTtlMinutes": "x"}, 422),
 ])
 def testInvalidLimitsAreRejected(client: TestClient, changes: dict[str, object], expectedStatus: int) -> None:

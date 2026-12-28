@@ -94,8 +94,14 @@ jobs:
           name: app
           path: dist
 
+      # Para comprobar que se actualiza desde lo que ya tienen los usuarios.
+      - name: Instalador de la ultima version publicada
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh release download --pattern "*-win-${{ matrix.architecture }}-setup.exe" --output old-setup.exe
+
       - name: Portable e instalador
-        run: ./app/testInstaller.ps1 -Architecture ${{ matrix.architecture }} -DistDir dist
+        run: ./app/testInstaller.ps1 -Architecture ${{ matrix.architecture }} -DistDir dist -OldSetup "$PWD/old-setup.exe"
 
   # Levanta el servidor con los mismos scripts que se usan en la Raspberry, tambien en arm64.
   docker:

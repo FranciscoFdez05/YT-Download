@@ -193,6 +193,7 @@ async function refreshJobs(shouldFillLimits = false) {
   // En los refrescos periodicos no: borraria lo que se este escribiendo.
   if (shouldFillLimits) {
     getElement("fileTtlInput").value = limits.fileTtlMinutes;
+    getElement("maxFilesizeInput").value = limits.maxFilesizeGb;
     getElement("maxTmpInput").value = limits.maxTmpGb;
     getElement("minFreeInput").value = limits.minFreeGb;
   }
@@ -213,6 +214,7 @@ function saveLimits(event) {
   runAction(event.submitter, getElement("limitsMessage"), async () => {
     await callServer("/api/limits", "PUT", {
       fileTtlMinutes: Number(getElement("fileTtlInput").value),
+      maxFilesizeGb: Number(getElement("maxFilesizeInput").value),
       maxTmpGb: Number(getElement("maxTmpInput").value),
       minFreeGb: Number(getElement("minFreeInput").value)
     });

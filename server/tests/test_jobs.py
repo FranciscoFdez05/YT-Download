@@ -26,6 +26,9 @@ class FakeDownloader:
         self.expectedBytes: int | None = None
         self.error: Exception | None = None
 
+    def updateSettings(self, settings: Settings) -> None:
+        """No aplica ningun limite."""
+
     def download(
         self, url: str, quality: str, jobFolder: Path, observer: DownloadObserver, cancelEvent: threading.Event
     ) -> Path:

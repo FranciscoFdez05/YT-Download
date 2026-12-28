@@ -1,4 +1,4 @@
-"""Limites de los archivos temporales que se cambian desde el panel sin reiniciar."""
+"""Limites de los videos y de los archivos temporales que se cambian desde el panel sin reiniciar."""
 
 import logging
 import threading

@@ -1,6 +1,6 @@
 # Al subir un tag como v0.8.0 publica la imagen de Docker y deja una release en borrador, con el
 # ZIP de la extension, la app para Windows y las notas, que salen de la entrada de esa version en
-# CHANGELOG.md. El borrador se revisa y se publica a mano.
+# CHANGELOG.md. El borrador se revisa y se publica a mano. Al publicarlo, latest.yml mueve :latest.
 name: Release
 
 on:
@@ -42,12 +42,28 @@ jobs:
           context: server
           platforms: linux/amd64,linux/arm64
           push: true
-          tags: |
-            ghcr.io/franciscofdez05/yt-download:${{ steps.version.outputs.number }}
-            ghcr.io/franciscofdez05/yt-download:latest
+          tags: ghcr.io/franciscofdez05/yt-download:${{ steps.version.outputs.number }}
           labels: |
             org.opencontainers.image.version=${{ steps.version.outputs.number }}
             org.opencontainers.image.revision=${{ github.sha }}
+
+      - name: La imagen publicada arranca en las dos arquitecturas
+        env:
+          image: ghcr.io/franciscofdez05/yt-download:${{ steps.version.outputs.number }}
+          version: ${{ steps.version.outputs.number }}
+        run: |
+          apiToken=$(openssl rand -hex 32)
+          for platform in linux/amd64 linux/arm64; do
+            docker run -d --name prueba --platform "$platform" -p 127.0.0.1:8000:8000 \
+              --tmpfs /app/data:mode=1777 --tmpfs /app/logs:mode=1777 --tmpfs /app/downloads:mode=1777 \
+              -e API_TOKEN="$apiToken" -e ALLOWED_EXTENSION_ID=gpeidapjlomcejcdanfeghhkgcanmnhl "$image"
+            if ! curl -fsS --retry 40 --retry-delay 3 --retry-all-errors http://127.0.0.1:8000/api/health; then
+              docker logs prueba
+              exit 1
+            fi
+            curl -fsS -H "Authorization: Bearer $apiToken" http://127.0.0.1:8000/api/status | grep -F "\"$version\""
+            docker rm -f prueba
+          done
 
   release:
     needs: [ci, image]
@@ -72,11 +88,22 @@ jobs:
       - name: Preparar el ZIP, los hashes y las notas
         run: |
           cp -r extension YT-Download-extension
-          zip -r assets/YT-Download-extension.zip YT-Download-extension
+          cp LICENSE YT-Download-extension/LICENSE.txt
+          version="${GITHUB_REF_NAME#v}"
+          zip -r "assets/YT-Download-$version-chromium.zip" YT-Download-extension
           (cd assets && sha256sum -- * > ../SHA256SUMS)
           awk -v heading="## [${GITHUB_REF_NAME#v}]" \
             'index($0, "## [") == 1 {show = index($0, heading) == 1; next} show' CHANGELOG.md > notes.md
           test -s notes.md
+          cat >> notes.md <<EOF
+          ### Instalación
+
+          - **App para Windows**: descarga \`YT-Download-$version-win-x64-setup.exe\` o, si no quieres instalar nada, \`YT-Download-$version-win-x64-portable.exe\`. Para Windows de 32 bits, los que llevan \`win-x86\`; para ARM, los que llevan \`win-arm64\`.
+          - **Extensión** para Chrome, Edge, Brave, Vivaldi y otros navegadores Chromium: \`YT-Download-$version-chromium.zip\`. Para instalarla, sigue el [README](https://github.com/FranciscoFdez05/YT-Download#3-extensión).
+          - **Servidor**: actualízalo desde la pestaña Actualización del panel web o con \`./docker-update.sh\`. La imagen también está en \`docker pull ghcr.io/franciscofdez05/yt-download:$version\`.
+
+          Los \`.exe\` no llevan firma digital, así que Windows SmartScreen puede mostrar una advertencia. Puedes comprobar los archivos con \`SHA256SUMS\`.
+          EOF
 
       - name: Crear el borrador
         env:

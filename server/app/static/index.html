@@ -48,6 +48,9 @@
         <form id="limitsForm">
           <label for="fileTtlInput">Minutos que se conserva un video sin recoger</label>
           <input id="fileTtlInput" type="number" min="1" max="1440" step="1" required>
+          <label for="maxFilesizeInput">Tamaño máximo de cada video (GB)</label>
+          <input id="maxFilesizeInput" type="number" min="0.001" max="976" step="any" aria-describedby="maxFilesizeHint" required>
+          <p id="maxFilesizeHint" class="hint">Al unir la imagen y el sonido, el video ocupa el doble: la carpeta temporal debe tener al menos ese espacio.</p>
           <label for="maxTmpInput">Tamaño máximo de la carpeta temporal (GB)</label>
           <input id="maxTmpInput" type="number" min="0.1" max="10000" step="any" required>
           <label for="minFreeInput">Espacio que debe quedar libre en el disco (GB)</label>

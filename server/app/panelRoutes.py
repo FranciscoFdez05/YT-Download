@@ -36,6 +36,7 @@ class LimitsRequest(BaseModel):
 
     maxTmpGb: float
     minFreeGb: float
+    maxFilesizeGb: float
     fileTtlMinutes: int
 
 
@@ -163,6 +164,7 @@ def createPanelRouter(
             "limits": {
                 "maxTmpGb": round(currentSettings.maxTmpBytes / bytesPerGigabyte, 2),
                 "minFreeGb": round(currentSettings.minFreeBytes / bytesPerGigabyte, 2),
+                "maxFilesizeGb": round(currentSettings.maxFilesizeBytes / bytesPerGigabyte, 3),
                 "fileTtlMinutes": currentSettings.fileTtlSeconds // 60,
                 "isCustomized": limitsStore.isCustomized(),
             },
@@ -180,10 +182,11 @@ def createPanelRouter(
 
     @router.put("/api/limits", status_code=204, dependencies=needsToken)
     def putLimits(limitsRequest: LimitsRequest) -> None:
-        """Cambia los limites de los archivos temporales."""
+        """Cambia los limites de los videos y de los archivos temporales."""
         limits = {
             "MAX_TMP_GB": limitsRequest.maxTmpGb,
             "MIN_FREE_GB": limitsRequest.minFreeGb,
+            "MAX_FILESIZE_MB": limitsRequest.maxFilesizeGb * 1024,
             "FILE_TTL_MINUTES": limitsRequest.fileTtlMinutes,
         }
         try:

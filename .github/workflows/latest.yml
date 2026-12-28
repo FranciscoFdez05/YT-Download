@@ -1,0 +1,25 @@
+# Al publicar una release, mueve la etiqueta :latest de la imagen de Docker a esa version.
+name: Latest
+
+on:
+  release:
+    types: [released]
+
+permissions:
+  packages: write
+
+jobs:
+  latest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ github.token }}
+
+      - name: Mover latest
+        env:
+          image: ghcr.io/franciscofdez05/yt-download
+          tag: ${{ github.event.release.tag_name }}
+        run: docker buildx imagetools create --tag "$image:latest" "$image:${tag#v}"

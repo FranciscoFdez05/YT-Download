@@ -3,6 +3,19 @@
 Los cambios relevantes de cada versión se documentan en este archivo.
 El formato sigue [Keep a Changelog](https://keepachangelog.com/es-ES/1.1.0/) y las versiones, [Semantic Versioning](https://semver.org/lang/es/).
 
+## [1.2.0] - 2026-12-28
+
+El tamaño máximo de cada video ya se cambia desde el panel web del servidor.
+
+### Cambiado
+
+- El ZIP de la extensión pasa a llamarse `YT-Download-1.2.0-chromium.zip`, con la versión en el nombre. Antes era `YT-Download-extension.zip`. La carpeta que lleva dentro se llama igual, así que se actualiza como siempre.
+
+### Añadido
+
+- Tamaño máximo de cada video, en los límites de la pestaña Contenido temporal del panel web. Se aplica sin reiniciar. Antes solo se podía cambiar con `MAX_FILESIZE_MB` en el `.env`, que sigue valiendo mientras no guardes otros límites en el panel.
+- Aviso junto a ese límite: al unir la imagen y el sonido, el video ocupa el doble, así que la carpeta temporal debe tener al menos ese espacio.
+
 ## [1.1.2] - 2026-12-26
 
 La app para Windows ya tiene una ventana de configuración.

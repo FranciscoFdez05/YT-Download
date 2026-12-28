@@ -264,7 +264,8 @@ def createApp(
 
     tickets = TicketManager(appSettings.ticketTtlSeconds)
     limitsStore = StorageLimitsStore(appSettings)
-    manager = JobManager(limitsStore.load(), downloader or Downloader(appSettings), tickets.revoke)
+    currentSettings = limitsStore.load()
+    manager = JobManager(currentSettings, downloader or Downloader(currentSettings), tickets.revoke)
     guard = RequestGuard(appSettings)
     versionReader = VersionReader(appSettings.dataDir)
     if proxy is None and appSettings.caddyAdminUrl:

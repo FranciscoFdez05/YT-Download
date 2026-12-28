@@ -214,6 +214,14 @@ class Downloader:
         """
         self.settings = settings
 
+    def updateSettings(self, settings: Settings) -> None:
+        """Cambia los limites en marcha.
+
+        Args:
+            settings: Configuracion nueva.
+        """
+        self.settings = settings
+
     def download(
         self, url: str, quality: str, jobFolder: Path, observer: DownloadObserver, cancelEvent: threading.Event
     ) -> Path:

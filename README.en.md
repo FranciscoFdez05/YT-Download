@@ -130,7 +130,7 @@ The certificate lasts 90 days. `docker-up.sh` and `docker-update.sh` renew it, s
 
 ### 3. Extension
 
-1. On your PC, download [YT-Download-extension.zip](https://github.com/FranciscoFdez05/YT-Download/releases/latest/download/YT-Download-extension.zip) and extract it to a permanent folder: the browser reads the extension from there.
+1. On your PC, download the extension ZIP, whose name ends in `chromium.zip`, from the [latest release](https://github.com/FranciscoFdez05/YT-Download/releases/latest) and extract it to a permanent folder: the browser reads the extension from there.
 2. Open `chrome://extensions` (in Vivaldi, `vivaldi://extensions`) and turn on **Developer mode**.
 3. Click **Load unpacked** and choose the `YT-Download-extension` folder.
 4. In the options page, which opens by itself, choose **En mi propio servidor** (on my own server), paste the URL and the token from [step 1](#1-server), choose the quality (**Calidad por defecto**) and click **Guardar** (save). The browser will ask for permission to access your server: accept it and **Opciones guardadas** (options saved) will appear.
@@ -177,7 +177,7 @@ The settings are in `server/.env`. After changing them, run `./docker-up.sh`.
 
 Open the server URL in the browser, for example `http://192.168.1.50:5090`, and sign in with the token. The panel is in Spanish.
 
-**Contenido temporal** (temporary content) shows the space in use and the videos on the server. You can cancel or delete each one, delete all the finished ones and change the `FILE_TTL_MINUTES`, `MAX_TMP_GB` and `MIN_FREE_GB` limits without restarting. What you choose here overrides `.env` until you click **Volver a los del .env** (back to the `.env` values).
+**Contenido temporal** (temporary content) shows the space in use and the videos on the server. You can cancel or delete each one, delete all the finished ones and change the `FILE_TTL_MINUTES`, `MAX_FILESIZE_MB`, `MAX_TMP_GB` and `MIN_FREE_GB` limits without restarting. A video takes up twice its size while its picture and sound are merged, so the temporary folder must allow at least twice the maximum size of a video. What you choose here overrides `.env` until you click **Volver a los del .env** (back to the `.env` values).
 
 **HTTPS** encrypts the connection without Tailscale, with the server's own certificate:
 

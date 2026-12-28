@@ -130,7 +130,7 @@ El certificado dura 90 días. `docker-up.sh` y `docker-update.sh` lo renuevan, a
 
 ### 3. Extensión
 
-1. En tu PC, descarga [YT-Download-extension.zip](https://github.com/FranciscoFdez05/YT-Download/releases/latest/download/YT-Download-extension.zip) y extráelo en una carpeta definitiva: el navegador lee la extensión de ahí.
+1. En tu PC, descarga el ZIP de la extensión, que termina en `chromium.zip`, de la [última versión](https://github.com/FranciscoFdez05/YT-Download/releases/latest) y extráelo en una carpeta definitiva: el navegador lee la extensión de ahí.
 2. Abre `chrome://extensions` (en Vivaldi, `vivaldi://extensions`) y activa el **modo de desarrollador**.
 3. Pulsa **Cargar descomprimida** y elige la carpeta `YT-Download-extension`.
 4. En las opciones, que se abren solas, elige **En mi propio servidor**, pega la URL y el token del [paso 1](#1-servidor), elige la calidad y pulsa **Guardar**. El navegador pedirá permiso para acceder a tu servidor: acéptalo y aparecerá **Opciones guardadas**.
@@ -177,7 +177,7 @@ Los ajustes están en `server/.env`. Después de cambiarlos, ejecuta `./docker-u
 
 Abre la URL del servidor en el navegador, por ejemplo `http://192.168.1.50:5090`, y entra con el token.
 
-**Contenido temporal** muestra el espacio en uso y los videos del servidor. Puedes cancelar o borrar cada uno, borrar todos los terminados y cambiar los límites `FILE_TTL_MINUTES`, `MAX_TMP_GB` y `MIN_FREE_GB` sin reiniciar. Lo elegido aquí prevalece sobre el `.env` hasta que pulses **Volver a los del .env**.
+**Contenido temporal** muestra el espacio en uso y los videos del servidor. Puedes cancelar o borrar cada uno, borrar todos los terminados y cambiar los límites `FILE_TTL_MINUTES`, `MAX_FILESIZE_MB`, `MAX_TMP_GB` y `MIN_FREE_GB` sin reiniciar. Un video ocupa el doble mientras se unen la imagen y el sonido, así que la carpeta temporal debe admitir al menos el doble del tamaño máximo de cada video. Lo elegido aquí prevalece sobre el `.env` hasta que pulses **Volver a los del .env**.
 
 **HTTPS** cifra la conexión sin Tailscale, con un certificado del propio servidor:
 

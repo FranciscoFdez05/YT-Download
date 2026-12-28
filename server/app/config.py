@@ -10,7 +10,7 @@ from logging.handlers import RotatingFileHandler
 from pathlib import Path
 
 # docker-up.sh y docker-update.sh leen esta linea para etiquetar la imagen.
-appVersion = "1.1.2"
+appVersion = "1.2.0"
 
 # De donde salen las versiones nuevas. Es la rama que descarga docker-update.sh.
 updateRepository = "FranciscoFdez05/YT-Download"
@@ -91,12 +91,13 @@ def readNumber(
 
 
 def applyStorageLimits(settings: Settings, source: Mapping[str, str]) -> Settings:
-    """Cambia los limites de los archivos temporales, que tambien se editan desde el panel.
+    """Cambia los limites que tambien se editan desde el panel.
 
     Args:
         settings: Configuracion de partida.
         source: Valores con los nombres de las variables de entorno. Si falta alguno se usa
-            el de fabrica.
+            el de fabrica, salvo MAX_FILESIZE_MB, que conserva el de partida: los limites
+            guardados por versiones anteriores del panel no lo incluyen.
 
     Returns:
         Configuracion con los limites nuevos.
@@ -109,6 +110,10 @@ def applyStorageLimits(settings: Settings, source: Mapping[str, str]) -> Setting
         maxTmpBytes=int(readNumber(source, "MAX_TMP_GB", 5, 0.1, 10000) * bytesPerGigabyte),
         minFreeBytes=int(readNumber(source, "MIN_FREE_GB", 2, 0, 10000) * bytesPerGigabyte),
         fileTtlSeconds=int(readNumber(source, "FILE_TTL_MINUTES", 30, 1, 1440) * 60),
+        maxFilesizeBytes=int(
+            readNumber(source, "MAX_FILESIZE_MB", settings.maxFilesizeBytes / bytesPerMegabyte, 1, 1000000)
+            * bytesPerMegabyte
+        ),
     )
 
 
@@ -144,7 +149,7 @@ def loadSettings(environment: Mapping[str, str] | None = None, requireToken: boo
         maxTmpBytes=0,
         minFreeBytes=0,
         maxVideoMinutes=int(readNumber(source, "MAX_VIDEO_MINUTES", 120, 1, 1440)),
-        maxFilesizeBytes=int(readNumber(source, "MAX_FILESIZE_MB", 2048, 1, 1000000) * bytesPerMegabyte),
+        maxFilesizeBytes=2048 * bytesPerMegabyte,
         maxConcurrentJobs=int(readNumber(source, "MAX_CONCURRENT_JOBS", 1, 1, 8)),
         maxQueue=int(readNumber(source, "MAX_QUEUE", 10, 1, 100)),
         fileTtlSeconds=0,
